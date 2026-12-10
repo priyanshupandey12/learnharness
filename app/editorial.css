@@ -1,0 +1,104 @@
+html[data-theme="editorial"] {
+	--font-ui: var(--font-editorial-sans), ui-sans-serif, system-ui, sans-serif;
+	--font-prose: var(--font-ui);
+	--font-title: var(--font-prose);
+	--lh-transcript-max: 46rem;
+}
+
+html[data-theme="editorial"] ::selection {
+	background: var(--foreground);
+	color: var(--background);
+}
+
+html[data-theme="editorial"] .lh-session-title {
+	font-size: clamp(1.125rem, 2vw, 1.5rem);
+	font-weight: 550;
+	line-height: 1.25;
+	letter-spacing: -0.035em;
+}
+
+html[data-theme="editorial"] [data-session-surface] [data-testid="user-message"] {
+	align-self: flex-end;
+	width: fit-content;
+	max-width: 88%;
+	padding: 0.625rem 0.875rem;
+	overflow-wrap: anywhere;
+	border: 0;
+	border-radius: 1rem 1rem 0.25rem 1rem;
+	background: var(--card);
+}
+
+html[data-theme="editorial"] [data-session-surface] .lh-prose :where(h1, h2, h3) {
+	letter-spacing: -0.035em;
+	line-height: 1.15;
+	text-wrap: balance;
+}
+
+html[data-theme="editorial"] [data-session-surface] .lh-prose h1 {
+	font-size: clamp(1.75rem, 4vw, 3rem);
+}
+
+html[data-theme="editorial"] [data-session-surface] .lh-prose h2 {
+	font-size: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+html[data-theme="editorial"] [data-session-surface] .lh-prose h3 {
+	font-size: clamp(1.25rem, 2.25vw, 1.625rem);
+}
+
+html[data-theme="editorial"] [data-attachment-composer] {
+	box-shadow: none;
+}
+
+html[data-theme="editorial"] [data-attachment-composer]:focus-within {
+	border-color: var(--ring);
+}
+
+.lh-editorial-opening {
+	max-inline-size: 43rem;
+	margin-inline: auto;
+}
+
+.lh-editorial-opening h1 {
+	font-family: var(--font-ui);
+	font-size: clamp(2.5rem, 6vw, 4.75rem);
+	font-weight: 500;
+	line-height: 1.03;
+	letter-spacing: -0.04em;
+	text-wrap: balance;
+}
+
+.lh-editorial-opening em {
+	font-family: var(--font-editorial-serif), Georgia, serif;
+	font-weight: 400;
+	letter-spacing: normal;
+}
+
+.lh-editorial-opening p {
+	max-inline-size: 40ch;
+	margin: 1rem auto 0;
+	color: var(--muted-foreground);
+	font-size: clamp(1rem, 1.45vw, 1.125rem);
+	text-wrap: pretty;
+}
+
+html[data-theme="editorial"] .lh-draft-composer-spacing {
+	height: 1.5rem;
+	background: none;
+}
+
+html[data-theme="editorial"] .lh-draft-content {
+	margin-block: auto;
+}
+
+@media (max-width: 47.99rem) {
+	html[data-theme="editorial"]:not(.lh-electron) .lh-session-sidebar {
+		position: fixed;
+		inset: 0 auto 0 0;
+		z-index: 40;
+	}
+
+	html[data-theme="editorial"] .lh-draft-empty {
+		padding-inline: 1rem;
+	}
+}

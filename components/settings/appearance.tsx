@@ -188,7 +188,8 @@ export function AppearanceProvider({
 		const root = document.documentElement;
 		root.classList.toggle("dark", mode === "dark");
 		root.classList.toggle("light", mode === "light");
-	}, [mode, initialTheme.mode]);
+		root.dataset.theme = activeTheme.id;
+	}, [mode, activeTheme.id, initialTheme.mode, initialTheme.id]);
 
 	// The vars apply on every change — stringified as the change signal.
 	const vars = useMemo(() => appearanceVars(appearance, activeTheme), [appearance, activeTheme]);

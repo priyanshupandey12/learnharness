@@ -113,7 +113,14 @@ export function useSidebar() {
 	return useContext(SidebarContext);
 }
 
+function usesEditorialOverlaySidebar(): boolean {
+	return !IS_ELECTRON
+		&& document.documentElement.dataset.theme === "editorial"
+		&& window.matchMedia("(max-width: 47.99rem)").matches;
+}
+
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
+	const pathname = usePathname();
 	useEffect(() => {
 		const bridge = window.lh?.chatgpt;
 		if (!bridge) return;
@@ -151,11 +158,15 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		void window.lh?.getZoom?.().then(setZoomVar);
 
 		const stored = localStorage.getItem(STORAGE_KEY);
-		// Default: open (first run introduces the sidebar).
-		setOpen(stored === null ? true : stored === "1");
+		// Editorial's narrow browser sidebar opens over the current page.
+		setOpen(!usesEditorialOverlaySidebar() && (stored === null || stored === "1"));
 		setMounted(true);
 		return () => off?.();
 	}, []);
+
+	useEffect(() => {
+		if (usesEditorialOverlaySidebar()) setOpen(false);
+	}, [pathname]);
 
 	// Narrow-window auto-close/auto-restore (see SIDEBAR_AUTOCLOSE note):
 	// fires only on actual resizes — a boolean compare, no layout work.
@@ -825,7 +836,7 @@ function SessionsSidebar() {
 
 	return (
 		<aside
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
+			className={cn("lh-session-sidebar sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
 			aria-hidden={!open}
 		>
 			<div className="flex h-full w-72 flex-col border-r bg-background">

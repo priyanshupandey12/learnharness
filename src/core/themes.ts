@@ -193,6 +193,11 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 		accent: "#d97757", bold: "#3266c9", italic: "#3f8f6b", code: "#c4613f",
 		error: "#c43d3d", success: "#3f8f6b", warning: "#b8822a",
 	}),
+	builtin("Editorial", "light", {
+		background: "#ececec", surface: "#fef9f6", border: "#c6c8c8", text: "#0d1319", textMuted: "#575b60",
+		accent: "#343f4c", bold: "#0d1319", italic: "#343f4c", code: "#343f4c",
+		error: "#a52632", success: "#246047", warning: "#805312",
+	}),
 	builtin("Pastel", "light", {
 		background: "#f2f0e8", surface: "#e8e6dc", border: "#d6d3c6", text: "#4a4842", textMuted: "#8f8b80",
 		accent: "#4f8a46", bold: "#4f8a46", italic: "#8a5cb5", code: "#b8623b",
