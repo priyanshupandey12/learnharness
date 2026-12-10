@@ -51,6 +51,7 @@ export function StatsBar({
 	leadingSlot,
 	onModelChange,
 	portalHostRef,
+	compactModelControl = false,
 }: {
 	turns: TurnUsage[];
 	contextTokens?: number | null;
@@ -63,6 +64,7 @@ export function StatsBar({
 	chatId?: string;
 	/** The same effective identity the visible model control owns. */
 	onModelChange?: (model: string | undefined) => void;
+	compactModelControl?: boolean;
 	/** In a session, the unclipped page body keeps the panel in the same
 	 * paint and interaction stratum as the dock and newer session views. */
 	portalHostRef?: RefObject<HTMLElement | null>;
@@ -217,7 +219,7 @@ export function StatsBar({
 			{/* The model + thinking control — one controller for the conversation
 			    agents (prober/teacher); the record's `turns` above still folds
 			    the ACTUAL models billed, regardless of what the picker says. */}
-			<ModelControl chatId={chatId} onModelChange={modelChanged} />
+			<ModelControl chatId={chatId} onModelChange={modelChanged} compact={compactModelControl} />
 		</div>
 	);
 }

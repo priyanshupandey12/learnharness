@@ -914,7 +914,7 @@ function SessionsSidebar() {
 				</PluginSidebarActions>
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
-					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">{editorialChat ? "History" : "Sessions"}</span>
+					<span className="lh-sidebar-section-label text-xs uppercase tracking-widest text-muted-foreground/70">{editorialChat ? "History" : "Sessions"}</span>
 					<Hint label="Search sessions" action="sessions-search" side="bottom">
 					<span className="relative flex-1">
 						<Input

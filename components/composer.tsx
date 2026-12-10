@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PathInput } from "@/components/path-input";
@@ -54,6 +54,7 @@ export function ChatSessionComposer({
 	onStop,
 	sendAllowed,
 	dictationActive,
+	dictationSlot,
 	autoFocus,
 	inputRef,
 	onEscape,
@@ -70,6 +71,7 @@ export function ChatSessionComposer({
 	onStop: () => void;
 	sendAllowed: boolean;
 	dictationActive: boolean;
+	dictationSlot?: ReactNode;
 	autoFocus?: boolean;
 	inputRef?: React.RefObject<HTMLDivElement | null>;
 	onEscape?: () => void;
@@ -89,6 +91,7 @@ export function ChatSessionComposer({
 	return (
 		<Composer
 			className="lh-message-composer"
+			dictationSlot={dictationSlot}
 			busy={busy}
 			value={draft}
 			onChange={applyDraft}
@@ -107,6 +110,7 @@ export function ChatSessionComposer({
 
 export function Composer({
 	className,
+	dictationSlot,
 	busy,
 	value,
 	onChange,
@@ -123,6 +127,7 @@ export function Composer({
 	fileInsertion = true,
 }: {
 	className?: string;
+	dictationSlot?: ReactNode;
 	busy: boolean;
 	value: string;
 	onChange: (v: string) => void;
@@ -201,6 +206,7 @@ export function Composer({
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
 			<AttachFilesButton editorRef={editorRef} />
+			{dictationSlot && <div className="lh-composer-dictation">{dictationSlot}</div>}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);

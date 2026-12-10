@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import type { ChatSettings, ModelCatalogEntry, ModelCatalogResponse, ModelsSettings, UserSettings } from "@/src/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { prettyModel } from "@/components/usage-format";
@@ -40,7 +41,7 @@ export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Ma
  * changing the new-session default. Unpicked reads "—" (the
  * no-factory-fallback language: the UI never presents a default model).
  */
-export function ModelControl({ chatId, onModelChange }: { chatId?: string; onModelChange?: (model: string | undefined) => void }) {
+export function ModelControl({ chatId, onModelChange, compact = false }: { chatId?: string; onModelChange?: (model: string | undefined) => void; compact?: boolean }) {
 	const { catalog, refresh } = useModelCatalog();
 	const [models, setModels] = useState<ModelsSettings | undefined>();
 	// A successful read with no settings is a legacy session; undefined
@@ -270,8 +271,34 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 		if (kind === "model") refresh();
 	};
 
+	const modelLabel = effectiveId ? prettyModel(effectiveId) : "Choose model";
+	const effortLabel = effectiveLevel === undefined ? undefined : (THINKING_LABEL[effectiveLevel] ?? effectiveLevel);
+	const effortOptions = (
+		<ThinkingMenuList
+			levels={catalog ? levels : []}
+			effectiveLevel={effectiveLevel}
+			onPick={(level) => apply(effectiveProvider ?? "", effectiveId ?? "", level as ThinkingLevel)}
+			empty={catalog ? (effectiveId ? `${modelLabel} has no thinking levels.` : "Pick a model first.") : "Loading…"}
+			footer={compact ? undefined : "Levels this model actually supports"}
+		/>
+	);
 	return (
 		<div ref={containerRef} className="relative flex items-center gap-1.5" data-testid="model-control">
+			{compact ? (
+				<Hint label="Model and effort" action="open-model-picker" side="top">
+					<button
+						type="button"
+						data-testid="stats-model"
+						aria-label={`Model and effort, ${[modelLabel, effortLabel].filter(Boolean).join(", ")}`}
+						aria-expanded={open === "model"}
+						onClick={() => openMenu("model")}
+						className="flex min-h-8 max-w-[48vw] items-center gap-1.5 rounded-lg px-2 font-ui text-[0.8125rem] font-medium text-foreground transition-colors hover:bg-accent"
+					>
+						<span className="truncate">{modelLabel}{effortLabel && <span className="font-normal text-muted-foreground"> · {effortLabel}</span>}</span>
+						<ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+					</button>
+				</Hint>
+			) : <>
 			<Hint
 				label={effectiveId ? `${effectiveProvider ? `${effectiveProvider}:` : ""}${effectiveId}` : "Model selector"}
 				action="open-model-picker"
@@ -281,7 +308,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 					data-testid="stats-model"
 					onClick={() => openMenu("model")}
 					aria-expanded={open === "model"}
-				>{effectiveId ? prettyModel(effectiveId) : "—"}</ModelPickerPill>
+				>{effectiveId ? modelLabel : "—"}</ModelPickerPill>
 			</Hint>
 			<Hint
 				// "Thinking" + its real shortcut via the registry (owner interlude
@@ -298,8 +325,9 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 						openMenu("thinking");
 					}}
 					aria-expanded={open === "thinking"}
-				>{effectiveLevel === undefined ? "—" : (THINKING_LABEL[effectiveLevel] ?? effectiveLevel)}</ModelPickerPill>
+				>{effortLabel ?? "—"}</ModelPickerPill>
 			</Hint>
+			</>}
 
 			{/* The shared dropdown body (extracted 2026-09-20): the agent
 			    settings' slot selects and the setup dialog use the exact same
@@ -309,9 +337,12 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 					anchorRef={containerRef}
 					testid="model-menu" onClose={() => { setOpen(null); return "closed"; }}
 					preferredSide="up"
-					menuClass="flex w-[22rem] flex-col rounded-xl border bg-card p-2 text-xs shadow-xl"
+					menuClass={compact
+						? "flex w-[min(21rem,calc(100vw-3rem))] flex-col rounded-xl border bg-card p-2 text-xs shadow-lg"
+						: "flex w-[22rem] flex-col rounded-xl border bg-card p-2 text-xs shadow-xl"}
 				>
-					{error && <div className="mb-1.5 text-destructive">{error}</div>}
+					{error && <div role="alert" className="mb-1.5 text-destructive">{error}</div>}
+					{compact && <h2 className="px-2 pb-1.5 text-sm font-semibold">Model</h2>}
 					<ModelMenuList
 						models={catalog?.models}
 						effectiveId={effectiveId}
@@ -325,6 +356,12 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 									: "Strong tier — the default for new sessions"
 						}
 					/>
+					{compact && (
+						<section aria-label="Effort" className="mt-2 border-t px-1 pt-2">
+							<h2 className="px-1 pb-1 text-sm font-semibold">Effort</h2>
+							<div className="grid grid-cols-2 gap-0.5 capitalize [&>div]:col-span-2">{effortOptions}</div>
+						</section>
+					)}
 				</MenuShell>
 			)}
 
@@ -335,13 +372,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 					preferredSide="up"
 					menuClass="flex w-44 flex-col gap-0.5 rounded-xl border bg-card p-2 text-xs shadow-xl"
 				>
-					<ThinkingMenuList
-						levels={catalog ? levels : []}
-						effectiveLevel={effectiveLevel}
-						onPick={(level) => apply(effectiveProvider ?? "", effectiveId ?? "", level as ThinkingLevel)}
-						empty={catalog ? (effectiveId ? `${prettyModel(effectiveId)} has no thinking levels.` : "Pick a model first.") : "Loading…"}
-						footer="Levels this model actually supports"
-					/>
+					{effortOptions}
 					{error && <div className="mt-1 text-destructive">{error}</div>}
 				</MenuShell>
 			)}

@@ -1638,6 +1638,7 @@ export function Chat({
 
 	usePluginShortcutPage(`/chat/${encodeURIComponent(chatId)}`, captureActionContext);
 
+	const dictationControl = <DictationBar dictation={dictation} iconOnly={editorial} disabled={pluginOwnsDock && !pluginMicAvailable} />;
 	return (
 		<ChatActionsContext.Provider
 			value={{
@@ -2150,7 +2151,7 @@ export function Chat({
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
 					onReserve={setDockReserve}
-					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
+					dictationSlot={dictationControl}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					setupCta={
@@ -2187,6 +2188,7 @@ export function Chat({
 							onStop={abortInFlightTurn}
 							sendAllowed={sendAllowed}
 							dictationActive={dictation.active}
+							dictationSlot={editorial ? dictationControl : undefined}
 							onEscape={dictation.active ? dictation.cancel : undefined}
 							// The pause affordance (owner round 16): the placeholder
 							// IS the hint — empty state, exactly where Enter-on-empty
@@ -2718,7 +2720,8 @@ export function DockOverlay({
 	// practice and the composer keep the default 46rem. The request carries
 	// only geometry/font inputs — never typing state (#674).
 	const { appearance, activeTheme } = useAppearance();
-	const gradientHeight = activeTheme.id === "editorial" ? 32 : GRADIENT_H;
+	const editorial = activeTheme.id === "editorial";
+	const gradientHeight = editorial ? 32 : GRADIENT_H;
 	const adaptive = appearance.adaptiveQuestions && !!pending && !pluginQuestion && !unreadablePlugin;
 	// Full: the card's shell may line up with the transcript's text column
 	// (dockContainerMax: block - 1rem); a set width caps it there.
@@ -3073,7 +3076,8 @@ export function DockOverlay({
 						contextTokens={contextTokens}
 						cliContextWindow={cliContextWindow}
 						pricing={pricing}
-						dictationSlot={dictationSlot}
+						dictationSlot={editorial && mode === "chat" && !pluginPractice ? undefined : dictationSlot}
+						compactModelControl={editorial}
 						chatId={chatId}
 						onModelChange={onModelChange}
 					/>

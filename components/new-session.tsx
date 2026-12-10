@@ -113,6 +113,7 @@ export function DraftShell({
 	overlay?: ReactNode;
 }) {
 	const { activeTheme } = useAppearance();
+	const editorial = activeTheme.id === "editorial";
 	const controller = useOptionalInteractionLayers();
 	const pathname = usePathname();
 	const bodyRef = useRef<HTMLDivElement>(null);
@@ -159,6 +160,7 @@ export function DraftShell({
 			if (isInteractionScopeEligible(composerInputRef.current, controller)) composerInputRef.current!.focus();
 		}
 	}, [dictation.active, controller]);
+	const dictationControl = <DictationBar dictation={dictation} iconOnly={editorial} />;
 	return (
 		/* CHROME-LESS CREATION SURFACE (owner round 11, 2026-10-05): the
 		 * drafts join home's register — no TopBar, no title (the serif title
@@ -189,7 +191,7 @@ export function DraftShell({
 											: "The teacher will open by probing what you already know."
 									}
 								>
-									{activeTheme.id === "editorial" && (
+									{editorial && (
 										<div className="lh-editorial-opening">
 											<h1>{mode === "practice" ? <>Put it into <em>practice</em></> : <>Learn something <em>new</em></>}</h1>
 											<p>{mode === "practice" ? "Choose a topic or bring a problem you want to work through." : "Start with a question. Your tutor will build from what you already know."}</p>
@@ -211,6 +213,7 @@ export function DraftShell({
 								<div data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
 									<Composer
 										className="lh-message-composer"
+										dictationSlot={editorial ? dictationControl : undefined}
 										busy={busy}
 										value={text}
 										onChange={onChange}
@@ -228,7 +231,8 @@ export function DraftShell({
 									/>
 								</div>
 								<StatsBar
-									dictationSlot={<DictationBar dictation={dictation} />}
+									dictationSlot={editorial ? undefined : dictationControl}
+									compactModelControl={editorial}
 									turns={[]}
 								/>
 							</div>

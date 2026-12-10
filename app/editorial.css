@@ -40,6 +40,32 @@ html[data-theme="editorial"] ::selection {
 	background: #343b42;
 }
 
+.lh-session-sidebar[data-editorial-chat] :is(.lh-sidebar-name, .lh-sidebar-section-label, [data-testid="session-search"], [data-testid="session-kind-filter"] button) {
+	font-family: var(--font-ui);
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.lh-session-sidebar[data-editorial-chat] .lh-sidebar-name {
+	font-size: 0.875rem;
+	line-height: 1.375rem;
+}
+
+.lh-session-sidebar[data-editorial-chat] .lh-sidebar-section-label {
+	color: var(--foreground);
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.lh-session-sidebar[data-editorial-chat] [data-testid="session-search"] {
+	height: 1.875rem;
+	font-size: 0.8125rem;
+}
+
+.lh-session-sidebar[data-editorial-chat] [data-testid="session-kind-filter"] button {
+	font-size: 0.75rem;
+}
+
 html[data-theme="editorial"] .lh-session-title {
 	font-size: clamp(1.125rem, 2vw, 1.5rem);
 	font-weight: 550;
@@ -103,6 +129,18 @@ html[data-theme="editorial"] .lh-message-composer > [contenteditable] {
 
 html[data-theme="editorial"] .lh-message-composer > button[type="submit"] {
 	grid-column: 3;
+}
+
+.lh-composer-dictation {
+	display: flex;
+	min-width: 0;
+	align-self: center;
+	justify-content: flex-end;
+}
+
+html[data-theme="editorial"] :is(.lh-session-dock, .lh-draft-content) [data-testid="model-control"] {
+	margin-inline-start: auto;
+	min-width: 0;
 }
 
 html[data-theme="editorial"] [data-question-options] button[aria-checked="true"] {
