@@ -12,7 +12,7 @@
 	font-family: var(--font-editorial-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-.page :is(a, summary):focus-visible {
+.page a:focus-visible {
 	outline: 2px solid var(--welcome-ink);
 	outline-offset: 4px;
 }
@@ -31,7 +31,7 @@
 	border-bottom: 1px solid var(--welcome-rule);
 }
 
-.header nav, .openApp, .primary, .links a {
+.header nav, .openApp, .primary {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
@@ -51,7 +51,7 @@
 	font-weight: 550;
 }
 
-.navLink, .openApp:hover, .links a:hover, .figure a:hover {
+.header nav a:hover, .figure a:hover {
 	text-decoration: underline;
 	text-underline-offset: 0.25em;
 }
@@ -98,112 +98,30 @@
 	background: #303940;
 }
 
-.spread {
-	display: grid;
-	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-	align-items: stretch;
-}
-
 .figure {
-	display: grid;
-	grid-template-rows: 1fr auto;
-	min-width: 0;
-	overflow: hidden;
-	border-radius: 1rem 0 0 1rem;
-	background: #e0e2de;
+	margin: 0 0 clamp(1.5rem, 4vw, 3rem);
 }
 
 .figure img {
 	width: 100%;
 	height: auto;
+	aspect-ratio: 14 / 5;
+	object-fit: cover;
+	object-position: center 52%;
+	border-radius: 1rem;
 }
 
 .figure figcaption {
-	padding: 0.55rem 1rem;
+	margin-top: 0.5rem;
 	color: var(--welcome-muted);
 	font-size: 0.75rem;
-}
-
-.example {
-	align-content: center;
-	padding: clamp(1.25rem, 4vw, 3rem);
-	border-radius: 0 1rem 1rem 0;
-	background: var(--welcome-paper);
-}
-
-.example h2, .workflow h2 {
-	font-size: clamp(1.75rem, 4vw, 3.25rem);
-	line-height: 1.04;
-	font-weight: 500;
-	letter-spacing: -0.035em;
-	text-wrap: balance;
-}
-
-.example p, .workflow li p {
-	margin-top: 0.875rem;
-	color: var(--welcome-muted);
-	line-height: 1.6;
-	text-wrap: pretty;
-}
-
-.example details {
-	margin-top: 1.25rem;
-	border-top: 1px solid var(--welcome-rule);
-	padding-top: 0.875rem;
-}
-
-.example summary {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: 1rem;
-	list-style: none;
-	font-size: 0.875rem;
-	font-weight: 650;
-	cursor: pointer;
-}
-
-.example summary::-webkit-details-marker { display: none; }
-.example details[open] summary svg { rotate: 180deg; }
-
-.workflow {
-	padding-block: clamp(3.5rem, 8vw, 6rem) clamp(3rem, 6vw, 4.5rem);
-}
-
-.workflow ul {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: clamp(1rem, 4vw, 3rem);
-	margin-top: 1.5rem;
-	border-top: 1px solid var(--welcome-rule);
-	padding-top: 1.25rem;
-	list-style: none;
-}
-
-.workflow li h3 {
-	font-size: 1.125rem;
-	font-weight: 600;
-	letter-spacing: -0.025em;
-}
-
-.workflow li p {
-	margin-top: 0.5rem;
-}
-
-.links {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.75rem 1.5rem;
-	margin-top: 1.75rem;
-	font-size: 0.875rem;
-	font-weight: 600;
+	text-align: right;
 }
 
 @media (max-width: 43rem) {
 	.header, .main { width: calc(100% - 2rem); }
 	.header { min-height: 3.75rem; }
-	.navLink { display: none; }
-	.spread, .workflow ul { grid-template-columns: minmax(0, 1fr); }
-	.figure { border-radius: 1rem 1rem 0 0; }
-	.example { border-radius: 0 0 1rem 1rem; }
+	.header nav { flex-wrap: wrap; justify-content: flex-end; }
+	.openApp svg { display: none; }
+	.figure img { aspect-ratio: 3 / 2; }
 }
