@@ -110,8 +110,7 @@
 	min-width: 0;
 	overflow: hidden;
 	border-radius: 1rem 0 0 1rem;
-	background: #10141a;
-	color: #ffffff;
+	background: #e0e2de;
 }
 
 .figure img {
@@ -121,7 +120,7 @@
 
 .figure figcaption {
 	padding: 0.55rem 1rem;
-	color: #e1e3e5;
+	color: var(--welcome-muted);
 	font-size: 0.75rem;
 }
 

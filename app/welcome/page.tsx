@@ -33,9 +33,9 @@ export default function WelcomePage() {
 				</section>
 				<section className={styles.spread} aria-label="Example lesson">
 					<figure className={styles.figure}>
-						<Image src="/landing-moon.webp" alt="A crescent Moon above the blue and orange layers of Earth's atmosphere" width={1023} height={682} unoptimized preload />
+						<Image src="/landing-study-desk.webp" alt="A person seated at a white desk, writing in an open notebook" width={1200} height={800} unoptimized preload />
 						<figcaption>
-							<a href="https://science.nasa.gov/resource/crescent-moon-from-the-international-space-station/">Crescent Moon from the ISS · NASA</a>
+							<a href="https://www.pexels.com/photo/person-sitting-beside-desk-461069/">Photo by Pixabay · Pexels</a>
 						</figcaption>
 					</figure>
 					<div className={styles.example}>
