@@ -430,7 +430,7 @@ export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
 function SessionsSidebar() {
-	const { appearance: { compactSessionList } } = useAppearance();
+	const { appearance: { compactSessionList }, activeTheme } = useAppearance();
 	const interactions = useInteractionLayers();
 	const { open, toggle } = useSidebar();
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
@@ -445,6 +445,7 @@ function SessionsSidebar() {
 		window.localStorage.setItem(KIND_FILTER_KEY, f);
 	}, []);
 	const pathname = usePathname();
+	const editorialChat = activeTheme.id === "editorial" && pathname?.startsWith("/chat/");
 	const router = useRouter();
 	const { open: openSettings } = useSettingsDialog();
 
@@ -837,6 +838,7 @@ function SessionsSidebar() {
 	return (
 		<aside
 			className={cn("lh-session-sidebar sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
+			data-editorial-chat={editorialChat || undefined}
 			aria-hidden={!open}
 		>
 			<div className="flex h-full w-72 flex-col border-r bg-background">
@@ -862,10 +864,14 @@ function SessionsSidebar() {
 					>
 						<Link
 							href="/"
-							aria-label="Home"
-							className="lh-no-drag flex size-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
+							aria-label={editorialChat ? "Recall Desk home" : "Home"}
+							className={cn(
+								"lh-no-drag flex h-9 shrink-0 items-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+								editorialChat ? "gap-2 pr-2" : "w-9 justify-center",
+							)}
 						>
 							<LhMark className="size-6" />
+							{editorialChat && <span className="lh-chat-wordmark">Recall Desk</span>}
 						</Link>
 					</Hint>
 					<Hint label="Close sidebar" action="toggle-sidebar">
@@ -886,13 +892,13 @@ function SessionsSidebar() {
 					<button
 						type="button"
 						data-testid="new-session"
-						title="Teaching"
+						title={editorialChat ? "New chat" : "Teaching"}
 						onClick={() => void newSession()}
 						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<PlusIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Teaching</span>
-						<span className="sr-only">create a new teaching session</span>
+						<span className="min-w-0 truncate">{editorialChat ? "New chat" : "Teaching"}</span>
+						{!editorialChat && <span className="sr-only">create a new teaching session</span>}
 					</button>
 					<button
 						type="button"
@@ -908,7 +914,7 @@ function SessionsSidebar() {
 				</PluginSidebarActions>
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
-					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>
+					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">{editorialChat ? "History" : "Sessions"}</span>
 					<Hint label="Search sessions" action="sessions-search" side="bottom">
 					<span className="relative flex-1">
 						<Input

@@ -210,6 +210,7 @@ export function DraftShell({
 								{startError && <p role="alert" className="pointer-events-auto mb-2 text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
 								<div data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
 									<Composer
+										className="lh-message-composer"
 										busy={busy}
 										value={text}
 										onChange={onChange}

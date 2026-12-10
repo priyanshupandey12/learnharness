@@ -88,6 +88,7 @@ export function ChatSessionComposer({
 
 	return (
 		<Composer
+			className="lh-message-composer"
 			busy={busy}
 			value={draft}
 			onChange={applyDraft}
@@ -105,6 +106,7 @@ export function ChatSessionComposer({
 }
 
 export function Composer({
+	className,
 	busy,
 	value,
 	onChange,
@@ -120,6 +122,7 @@ export function Composer({
 	defaultDropTarget = true,
 	fileInsertion = true,
 }: {
+	className?: string;
 	busy: boolean;
 	value: string;
 	onChange: (v: string) => void;
@@ -160,7 +163,7 @@ export function Composer({
 	return (
 		<form
 			data-testid="composer"
-			className="flex items-end gap-1.5 p-1.5"
+			className={cn("flex items-end gap-1.5 p-1.5", className)}
 			onSubmit={(e) => {
 				e.preventDefault();
 				act();
