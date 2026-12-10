@@ -4,9 +4,9 @@
 	--welcome-muted: #50565b;
 	--welcome-rule: #bac0c1;
 	--welcome-paper: #fef9f6;
-	--welcome-yellow: #ffdd6a;
-	--welcome-lilac: #d9caff;
-	--welcome-mint: #a9ebcd;
+	--welcome-panel: #f8f8f8;
+	--welcome-panel-soft: #dedede;
+	--welcome-panel-dark: #232323;
 	flex: 1;
 	min-width: 0;
 	overflow: auto;
@@ -142,14 +142,12 @@
 	width: 2.75rem;
 	aspect-ratio: 1;
 	border-radius: 50%;
-	background: var(--welcome-yellow);
+	border: 1px solid var(--welcome-rule);
+	background: var(--welcome-panel);
 	font-size: 0.875rem;
 	font-variant-numeric: tabular-nums;
 	font-weight: 650;
 }
-
-.steps li:nth-child(2) > span { background: var(--welcome-lilac); }
-.steps li:nth-child(3) > span { background: var(--welcome-mint); }
 
 .steps h3 {
 	font-size: 1.125rem;
@@ -212,11 +210,20 @@
 
 .lesson {
 	grid-row: span 2;
-	background: var(--welcome-yellow);
+	border: 1px solid var(--welcome-rule);
+	background: var(--welcome-panel);
 }
 
-.practice { background: var(--welcome-lilac); }
-.graph { background: var(--welcome-mint); }
+.practice { background: var(--welcome-panel-soft); }
+
+.graph {
+	background: var(--welcome-panel-dark);
+	color: var(--welcome-panel);
+}
+
+.graph a:focus-visible {
+	outline-color: var(--welcome-panel);
+}
 
 .exchange {
 	display: grid;
@@ -230,15 +237,15 @@
 	max-width: 90%;
 	padding: 0.875rem 1rem;
 	border-radius: 0.875rem;
-	background: var(--welcome-paper);
+	background: var(--welcome-panel-soft);
 	line-height: 1.45;
 }
 
 .exchange p:first-child {
 	justify-self: end;
 	border-bottom-right-radius: 0.25rem;
-	background: var(--welcome-ink);
-	color: var(--welcome-paper);
+	background: var(--welcome-panel-dark);
+	color: var(--welcome-panel);
 }
 
 .exchange p:last-child {
