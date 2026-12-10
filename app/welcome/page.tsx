@@ -5,7 +5,7 @@ import { ArrowDownIcon, ArrowRightIcon } from "lucide-react";
 import styles from "./welcome.module.css";
 
 export const metadata: Metadata = {
-	title: "LearnHarness | Learn until it makes sense",
+	title: "Learn until it makes sense",
 	description: "Start with a question, work through a guided lesson, and build a knowledge graph you can return to.",
 };
 
@@ -19,7 +19,7 @@ export default function WelcomePage() {
 	return (
 		<div className={styles.page}>
 			<header className={styles.header}>
-				<Link href="/welcome" className={styles.wordmark}>LearnHarness</Link>
+				<Link href="/welcome" className={styles.wordmark}>Recall Desk</Link>
 				<nav aria-label="Welcome navigation">
 					<a href="#how-it-works" className={styles.navLink}>How it works</a>
 					<Link href="/" className={styles.openApp}>Open workspace <ArrowRightIcon size={16} aria-hidden /></Link>

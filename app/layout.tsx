@@ -20,7 +20,7 @@ const editorialSans = Geist({ subsets: ["latin"], variable: "--font-editorial-sa
 const editorialSerif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: "italic", variable: "--font-editorial-serif", preload: false });
 
 export const metadata: Metadata = {
-	title: "Learning Harness",
+	title: { default: "Recall Desk", template: "Recall Desk | %s" },
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 };
 
