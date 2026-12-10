@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useChatSession } from "@/components/session";
 import { usePlugins } from "./plugins";
@@ -656,7 +656,8 @@ export function Chat({
 	const [readingThinkingSeed, setReadingThinkingSeed] = useState({ questionId: null as string | null, value: "", revision: 0 });
 	const readingThinkingRef = useRef("");
 
-	const { expandByDefault } = useAppearance().appearance;
+	const { appearance: { expandByDefault }, activeTheme } = useAppearance();
+	const editorial = activeTheme.id === "editorial";
 	useEffect(() => {
 		const unsubscribes = DISCLOSURE_KINDS.map((kind) => {
 			const event = kbdEventForChat(DISCLOSURES[kind].action);
@@ -1255,6 +1256,20 @@ export function Chat({
 	// The live plan popup (wave 4): opened by any transcript plan block, the
 	// top-bar plan chip, and the dock band's marginalia.
 	const [planOpen, setPlanOpen] = useState(false);
+	const planId = useId();
+	const sessionSurfaceRef = useRef<HTMLDivElement>(null);
+	const [roomForPlan, setRoomForPlan] = useState(false);
+	useIsoLayoutEffect(() => {
+		const surface = sessionSurfaceRef.current;
+		if (!editorial || !surface || typeof ResizeObserver === "undefined") return;
+		const measure = () => setRoomForPlan(surface.clientWidth >= 1000);
+		const observer = new ResizeObserver(measure);
+		observer.observe(surface);
+		measure();
+		return () => observer.disconnect();
+	}, [editorial]);
+	const dockedPlan = editorial && roomForPlan && sideThread.state?.mode !== "panel";
+	const closePlan = () => setPlanOpen(false);
 	// Real plan presence — gates the marginalia's clickable flank. A JSX
 	// element is always truthy; gating on the node alone mounted a phantom
 	// (invisible, clickable) button in the bottom-right whenever a question
@@ -1647,7 +1662,7 @@ export function Chat({
 		    dock overlays the column bottom (outside the scroller); a spacer in
 		    the transcript reserves its height. data-session-surface scopes the
 		    session's reading rules (no-wrap inline code/math, globals.css). */}
-		<div data-session-surface="" className="flex h-dvh">
+		<div ref={sessionSurfaceRef} data-session-surface="" className="flex h-dvh">
 			<div className="flex min-w-0 flex-1 flex-col">
 				{/* The top bar is its own block (owner, top-fade round 4): in flow
 				    above the scroller on the plain page background — no gradient. Its
@@ -1736,6 +1751,7 @@ export function Chat({
 								type="button"
 								data-testid="plan-chip"
 								aria-expanded={planOpen}
+								aria-controls={planOpen ? planId : undefined}
 								onClick={(e) => {
 									blurAfterPointerClick(e);
 									setPlanOpen((open) => !open);
@@ -1748,7 +1764,7 @@ export function Chat({
 								)}
 							>
 								<WaypointsIcon className="size-3.5 text-primary" aria-hidden />
-								Plan
+								{editorial ? "Lesson plan" : "Plan"}
 							</button>
 						</Hint>
 					)}
@@ -1784,7 +1800,7 @@ export function Chat({
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
 					<ConversationContent className="min-h-full gap-0 p-0">
-						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
+						<div data-session-find-root="" className={`${COLUMN} lh-session-transcript flex flex-1 flex-col gap-4 pt-4`}>
 							{messages.length === 0 && !busy && (
 								<ConversationEmptyState
 									title="New session"
@@ -1911,6 +1927,9 @@ export function Chat({
 											</div>
 									) : (
 									<Message from="assistant" className="max-w-full" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}>
+										{editorial && m.parts.some((part) => part.type === "text" && part.text?.trim()) && (
+											<div className="lh-tutor-label">Tutor</div>
+										)}
 									<MessageContent className="w-full">
 											{m.parts.map((part, pi) => {
 												if (part.pluginProblem) return <ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />;
@@ -2108,7 +2127,7 @@ export function Chat({
 					onSubmitThinking={submitThinking}
 					chatId={chatId}
 					onModelChange={recordSelectedModel}
-					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
+					plan={hasPlan && !(dockedPlan && planOpen) ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
 					requiresReveal={requiresReveal}
 					readingThinking={readingThinkingSeed.value}
@@ -2163,7 +2182,7 @@ export function Chat({
 							// applies.
 							nextProblem={nextReady}
 							onNext={sendNext}
-							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : undefined}
+							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : editorial ? "Ask a follow-up…" : undefined}
 						/>
 					}
 					onSubmitAnswer={(output) => {
@@ -2239,7 +2258,7 @@ export function Chat({
 						onClose={() => setFigureFocus(null)}
 					/>
 				)}
-				{planOpen && <PlanPopup messages={messages} onClose={() => setPlanOpen(false)} />}
+				{planOpen && !dockedPlan && <PlanPopup id={planId} messages={messages} onClose={closePlan} />}
 				<SelectionToolbar viewport={transcriptElement} actions={selectionActions} />
 				{citationEdit && (
 					<CitationCommentPopover
@@ -2259,6 +2278,7 @@ export function Chat({
 				<AbortTurnDialog mode={abortAsk} onClose={closeAbortAsk} onConfirm={confirmAbort} busy={busy} />
 				</div>
 			</div>
+			{planOpen && dockedPlan && <PlanPopup id={planId} messages={messages} onClose={closePlan} docked />}
 		</div>
 		</CitationActionsContext.Provider>
 		</JobsContext.Provider>
@@ -2686,7 +2706,8 @@ export function DockOverlay({
 	// transcript width. Folded bars, reveal invitations, plugin questions,
 	// practice and the composer keep the default 46rem. The request carries
 	// only geometry/font inputs — never typing state (#674).
-	const { appearance } = useAppearance();
+	const { appearance, activeTheme } = useAppearance();
+	const gradientHeight = activeTheme.id === "editorial" ? 32 : GRADIENT_H;
 	const adaptive = appearance.adaptiveQuestions && !!pending && !pluginQuestion && !unreadablePlugin;
 	// Full: the card's shell may line up with the transcript's text column
 	// (dockContainerMax: block - 1rem); a set width caps it there.
@@ -2716,14 +2737,14 @@ export function DockOverlay({
 	// learner back to the bottom. Composer mode may give space back.
 	const reserveRef = useRef(0);
 	const offer = useCallback((blockH: number) => {
-		const next = blockH + GRADIENT_H;
+		const next = blockH + gradientHeight;
 		if (next <= reserveRef.current + 0.5 && pendingRef.current) return;
 		// Stamp growth at the source, including child-only field resizes, so
 		// stick-to-bottom's catch-up is not mistaken for the learner leaving.
 		if (shouldStampGeometryMute(next, reserveRef.current, pendingRef.current)) geometryAtRef.current = Date.now();
 		reserveRef.current = next;
 		onReserve(next);
-	}, [onReserve]);
+	}, [gradientHeight, onReserve]);
 
 	// The overlay must not paint over the scroller's scrollbar (owner, scroll
 	// round 2): the scroller reserves symmetric gutters (scrollbar-gutter:
@@ -2931,8 +2952,8 @@ export function DockOverlay({
 	});
 
 	return (
-		<div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
-			<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
+		<div className="lh-session-dock pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
+			<div className="bg-gradient-to-t from-background via-background/85 to-transparent" style={{ height: gradientHeight }} />
 			<div ref={blockRef} className="relative bg-background pb-5">
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">

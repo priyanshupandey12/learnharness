@@ -17,6 +17,23 @@ html[data-theme="editorial"] .lh-session-title {
 	letter-spacing: -0.035em;
 }
 
+html[data-theme="editorial"] [data-session-surface] {
+	--lh-session-panel: #f8f8f8;
+	--lh-session-quiet: #e2e2e2;
+	--lh-confidence-ink: #454545;
+}
+
+html[data-theme="editorial"] .lh-session-transcript {
+	padding-block-start: clamp(1.25rem, 3vw, 2.25rem);
+	row-gap: 1.25rem;
+}
+
+.lh-tutor-label {
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	font-weight: 650;
+}
+
 html[data-theme="editorial"] [data-session-surface] [data-testid="user-message"] {
 	align-self: flex-end;
 	width: fit-content;
@@ -25,7 +42,65 @@ html[data-theme="editorial"] [data-session-surface] [data-testid="user-message"]
 	overflow-wrap: anywhere;
 	border: 0;
 	border-radius: 1rem 1rem 0.25rem 1rem;
-	background: var(--card);
+	background: var(--lh-session-panel);
+}
+
+html[data-theme="editorial"] .lh-session-dock [data-attachment-composer] {
+	background: var(--lh-session-panel);
+}
+
+html[data-theme="editorial"] [data-question-options] button[aria-checked="true"] {
+	background: var(--lh-session-quiet);
+}
+
+.lh-plan-docked {
+	width: clamp(17rem, 28%, 22rem);
+	min-width: 0;
+	border-left: 1px solid var(--border);
+	background: var(--lh-session-panel);
+}
+
+html[data-theme="editorial"] [data-testid="plan-popup"]:not([data-plan-docked]) {
+	background: var(--lh-session-panel);
+}
+
+.lh-plan-heading {
+	font-size: 1.125rem;
+	font-weight: 600;
+	letter-spacing: -0.025em;
+}
+
+.lh-plan-outline {
+	display: grid;
+	gap: 0.375rem;
+	max-height: 40%;
+	margin-block: 0.25rem 0.75rem;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.lh-plan-outline li {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.5rem 0.625rem;
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.lh-plan-outline li[aria-current="step"] {
+	background: var(--lh-session-quiet);
+	font-weight: 600;
+}
+
+.lh-plan-outline small {
+	flex-shrink: 0;
+	color: var(--muted-foreground);
+	font-size: 0.6875rem;
 }
 
 html[data-theme="editorial"] [data-session-surface] .lh-prose :where(h1, h2, h3) {
@@ -100,5 +175,19 @@ html[data-theme="editorial"] .lh-draft-content {
 
 	html[data-theme="editorial"] .lh-draft-empty {
 		padding-inline: 1rem;
+	}
+
+	html[data-theme="editorial"] .lh-session-transcript {
+		padding-inline: 1rem;
+	}
+}
+
+@media (max-width: 30rem) {
+	html[data-theme="editorial"] [data-session-surface] header:has(.lh-session-title) {
+		gap: 0.5rem;
+	}
+
+	html[data-theme="editorial"] [data-session-surface] [data-testid="phase-chip"] {
+		display: none;
 	}
 }

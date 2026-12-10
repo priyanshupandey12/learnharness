@@ -37,7 +37,8 @@ const RAIL_TICK = "color-mix(in oklab, var(--foreground) 35%, transparent)";
 
 /** The rail's paint for a stop value (0–100). */
 export function confidenceRailStyle(value: number): CSSProperties {
-	const color = CONFIDENCE_COLORS[CONFIDENCE_STOPS.indexOf(value)] ?? CONFIDENCE_COLORS[2]!;
+	const fallback = CONFIDENCE_COLORS[CONFIDENCE_STOPS.indexOf(value)] ?? CONFIDENCE_COLORS[2]!;
+	const color = `var(--lh-confidence-ink, ${fallback})`;
 	return {
 		backgroundColor: "var(--background)",
 		backgroundImage: [

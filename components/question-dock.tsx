@@ -865,7 +865,7 @@ function QuestionDockForm({
 								}
 								setConfIdx(best);
 							}}
-							style={{ color: CONFIDENCE_COLORS[confIdx] }}
+							style={{ color: `var(--lh-confidence-ink, ${CONFIDENCE_COLORS[confIdx]})` }}
 							className={cn(
 								"absolute inset-0 h-4 w-full cursor-pointer appearance-none bg-transparent outline-none",
 								"[&::-webkit-slider-runnable-track]:h-4 [&::-webkit-slider-runnable-track]:bg-transparent",
