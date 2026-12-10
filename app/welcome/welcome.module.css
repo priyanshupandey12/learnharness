@@ -1,0 +1,210 @@
+.page {
+	--welcome-canvas: #ececec;
+	--welcome-ink: #0d1319;
+	--welcome-muted: #50565b;
+	--welcome-rule: #bac0c1;
+	--welcome-paper: #fef9f6;
+	flex: 1;
+	min-width: 0;
+	overflow: auto;
+	background: var(--welcome-canvas);
+	color: var(--welcome-ink);
+	font-family: var(--font-editorial-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.page :is(a, summary):focus-visible {
+	outline: 2px solid var(--welcome-ink);
+	outline-offset: 4px;
+}
+
+.header, .main {
+	width: min(100% - 3rem, 70rem);
+	margin-inline: auto;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	min-height: 4.5rem;
+	border-bottom: 1px solid var(--welcome-rule);
+}
+
+.header nav, .openApp, .primary, .links a {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.header nav {
+	gap: clamp(0.75rem, 3vw, 2rem);
+	font-size: 0.875rem;
+}
+
+.wordmark {
+	font-weight: 650;
+	letter-spacing: -0.035em;
+}
+
+.openApp {
+	font-weight: 550;
+}
+
+.navLink, .openApp:hover, .links a:hover, .figure a:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
+}
+
+.hero {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding-block: clamp(3rem, 7vw, 5.5rem) clamp(2.5rem, 6vw, 4.75rem);
+	text-align: center;
+}
+
+.hero h1 {
+	font-size: clamp(2.75rem, 8vw, 5.75rem);
+	letter-spacing: -0.04em;
+	font-weight: 500;
+	line-height: 0.98;
+}
+
+.hero em {
+	font: italic 400 1.12em/0.94 var(--font-editorial-serif), Georgia, serif;
+	letter-spacing: normal;
+}
+
+.hero p {
+	max-width: 41ch;
+	margin-block: 1.25rem 1.5rem;
+	color: var(--welcome-muted);
+	font-size: clamp(1rem, 2vw, 1.125rem);
+	line-height: 1.5;
+	text-wrap: pretty;
+}
+
+.primary {
+	min-height: 3rem;
+	padding: 0.65rem 1rem 0.65rem 1.125rem;
+	border-radius: 100px;
+	background: var(--welcome-ink);
+	color: var(--welcome-paper);
+	font-weight: 550;
+}
+
+.primary:hover {
+	background: #303940;
+}
+
+.spread {
+	display: grid;
+	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+	align-items: stretch;
+}
+
+.figure {
+	display: grid;
+	grid-template-rows: 1fr auto;
+	min-width: 0;
+	overflow: hidden;
+	border-radius: 1rem 0 0 1rem;
+	background: #10141a;
+	color: #ffffff;
+}
+
+.figure img {
+	width: 100%;
+	height: auto;
+}
+
+.figure figcaption {
+	padding: 0.55rem 1rem;
+	color: #e1e3e5;
+	font-size: 0.75rem;
+}
+
+.example {
+	align-content: center;
+	padding: clamp(1.25rem, 4vw, 3rem);
+	border-radius: 0 1rem 1rem 0;
+	background: var(--welcome-paper);
+}
+
+.example h2, .workflow h2 {
+	font-size: clamp(1.75rem, 4vw, 3.25rem);
+	line-height: 1.04;
+	font-weight: 500;
+	letter-spacing: -0.035em;
+	text-wrap: balance;
+}
+
+.example p, .workflow li p {
+	margin-top: 0.875rem;
+	color: var(--welcome-muted);
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+
+.example details {
+	margin-top: 1.25rem;
+	border-top: 1px solid var(--welcome-rule);
+	padding-top: 0.875rem;
+}
+
+.example summary {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	list-style: none;
+	font-size: 0.875rem;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.example summary::-webkit-details-marker { display: none; }
+.example details[open] summary svg { rotate: 180deg; }
+
+.workflow {
+	padding-block: clamp(3.5rem, 8vw, 6rem) clamp(3rem, 6vw, 4.5rem);
+}
+
+.workflow ul {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: clamp(1rem, 4vw, 3rem);
+	margin-top: 1.5rem;
+	border-top: 1px solid var(--welcome-rule);
+	padding-top: 1.25rem;
+	list-style: none;
+}
+
+.workflow li h3 {
+	font-size: 1.125rem;
+	font-weight: 600;
+	letter-spacing: -0.025em;
+}
+
+.workflow li p {
+	margin-top: 0.5rem;
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem 1.5rem;
+	margin-top: 1.75rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+@media (max-width: 43rem) {
+	.header, .main { width: calc(100% - 2rem); }
+	.header { min-height: 3.75rem; }
+	.navLink { display: none; }
+	.spread, .workflow ul { grid-template-columns: minmax(0, 1fr); }
+	.figure { border-radius: 1rem 1rem 0 0; }
+	.example { border-radius: 0 0 1rem 1rem; }
+}
