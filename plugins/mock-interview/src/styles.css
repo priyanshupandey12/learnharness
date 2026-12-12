@@ -1,0 +1,32 @@
+.mi-root { max-width: 760px; margin: 0 auto; padding: 24px 20px 48px; color: var(--foreground); }
+.mi-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.mi-title { font-size: 1.35rem; font-weight: 600; margin: 0 0 8px; line-height: 1.3; }
+.mi-head .mi-title { margin: 0; }
+.mi-subtitle { font-size: 1rem; font-weight: 600; margin: 24px 0 8px; }
+.mi-lead { margin: 0 0 14px; line-height: 1.55; }
+.mi-muted { color: var(--muted-foreground); font-size: 0.875rem; margin: 4px 0; }
+.mi-error { color: var(--destructive, #b42318); margin: 6px 0; line-height: 1.5; }
+.mi-error:empty { display: none; }
+.mi-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.mi-button { display: inline-flex; }
+.mi-chat { display: flex; flex-direction: column; gap: 14px; margin: 12px 0; }
+.mi-turn { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); }
+.mi-you { background: color-mix(in oklab, var(--foreground) 5%, transparent); margin-left: 48px; }
+.mi-interviewer { margin-right: 48px; }
+.mi-who { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); margin-bottom: 4px; }
+.mi-text { white-space: pre-wrap; line-height: 1.55; }
+.mi-answer { position: sticky; bottom: 0; background: var(--background); padding-top: 8px; }
+.mi-composer { border: 1px solid var(--border); border-radius: 10px; padding: 6px; }
+.mi-transcript { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); }
+.mi-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+.mi-field { display: flex; flex-direction: column; gap: 6px; }
+.mi-label { font-size: 0.875rem; font-weight: 500; }
+.mi-input { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; }
+.mi-input:focus-visible, .mi-item:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 1px; }
+.mi-lessons { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
+.mi-check { display: flex; gap: 8px; align-items: center; font-size: 0.95rem; }
+.mi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mi-item { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.mi-item:hover { background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.mi-item-title { font-weight: 500; }
+@media (max-width: 600px) { .mi-you { margin-left: 16px; } .mi-interviewer { margin-right: 16px; } }

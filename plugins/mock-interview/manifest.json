@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "mock-interview",
+  "name": "Mock interview",
+  "version": "0.1.0",
+  "minAppVersion": "0.4.1",
+  "description": "Mock interviews with Claude: on a lesson you finished, or for a role and topic you choose. One question at a time, follow-ups, then a scored feedback report you can download. Uses your selected model and may incur cost.",
+  "main": "main.js",
+  "backend": "backend.cjs",
+  "styles": "styles.css"
+}

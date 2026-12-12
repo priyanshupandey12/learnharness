@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "revision-notes",
+  "name": "Revision notes",
+  "version": "0.1.0",
+  "minAppVersion": "0.4.1",
+  "description": "Turn a finished lesson into revision notes: key ideas with self-test questions, what you got wrong, a summary check and review dates. Download as PDF or Markdown. Uses your selected model and may incur cost.",
+  "main": "main.js",
+  "backend": "backend.cjs",
+  "styles": "styles.css"
+}
