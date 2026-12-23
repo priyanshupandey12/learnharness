@@ -25,3 +25,9 @@
 .rn-figure { margin: 18px 0; text-align: center; }
 .rn-figure img { max-width: 100%; height: auto; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; box-sizing: border-box; }
 .rn-figure figcaption { margin-top: 6px; font-size: 0.85rem; color: var(--muted-foreground); }
+/* Boards: hand-drawn pictures on white, readable in every theme and in print. */
+.rn-board{margin:16px 0}
+.rn-board .rn-board-picture{background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;overflow-x:auto;text-align:center;min-height:48px}
+.rn-board .rn-board-picture img{max-width:100%;height:auto}
+.rn-board .rn-board-picture .rn-muted{margin:12px 0;color:#555}
+.rn-board .rn-board-picture img{border:0;padding:0;border-radius:0;background:none}

@@ -1,5 +1,5 @@
 import { toMarkdown, answersMarkdown, bodyMarkdown, reviewLine, summaryCheckMarkdown, svgDataUri } from './notes.cjs';
-import { boardsText } from './boards.cjs';
+import { renderBoardSvg, displayWidth } from './render.js';
 
 const notesIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>';
 
@@ -24,7 +24,7 @@ const PRINT_CSS = `
   .rn-print h2{font-size:13pt;margin:12pt 0 4pt;padding-bottom:2pt;border-bottom:1px solid #bbb}
   .rn-print table{width:100%;border-collapse:collapse;break-inside:avoid}.rn-print th,.rn-print td{border:1px solid #bbb;padding:4pt 6pt;vertical-align:top;text-align:left}
   .rn-print th{background:#f3f3f3}.rn-print pre{white-space:pre-wrap;break-inside:avoid;border:1px solid #ddd;border-radius:4pt;padding:6pt}
-  .rn-print svg{max-width:100%;max-height:150mm;height:auto}.rn-print .rn-figure{margin:8pt 0;text-align:center;break-inside:avoid}.rn-print .rn-figure img{max-width:100%;max-height:120mm}.rn-print figcaption{font-size:9pt;color:#555}.rn-print .mermaid,.rn-print [data-mermaid],.rn-print figure{break-inside:avoid}
+  .rn-print svg{max-width:100%;max-height:150mm;height:auto}.rn-print .rn-figure{margin:8pt 0;text-align:center;break-inside:avoid}.rn-print .rn-figure img{max-width:100%!important;width:auto!important;max-height:120mm}.rn-print figcaption{font-size:9pt;color:#555}.rn-print figure{break-inside:avoid}
   .rn-print button,.rn-print [role="button"]{display:none!important}
   .rn-print .answers{break-before:page}
   @page{margin:14mm}`;
@@ -48,8 +48,8 @@ function printRecord(record, notesEl, answersEl, summaryEl) {
   document.body.append(frame);
 }
 
-function downloadMarkdown(record) {
-  const blob = new Blob([toMarkdown(record)], { type: 'text/markdown;charset=utf-8' });
+function downloadMarkdown(record, boardSvgs) {
+  const blob = new Blob([toMarkdown(record, boardSvgs)], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = el('a');
   link.href = url;
@@ -112,8 +112,8 @@ export function activate(ctx) {
       form.append(el('p', 'rn-lead', state.record
         ? 'Make new notes for this lesson? They replace the current notes and your summary check.'
         : state.outdated
-          ? 'Notes for this lesson use an older format. Make them again to get the new cheat sheet.'
-          : 'Claude turns this lesson into a short cheat sheet: concept map, key concepts, how it works with a worked example, formulas, your mistakes and a self-test. At the end you write your own summary and get it checked.'));
+          ? 'Notes for this lesson use an older format. Make them again to get the new drawn boards.'
+          : 'Claude turns this lesson into hand-drawn boards: a mind map, a concept map of its ideas, how it works step by step, key concepts and terms as cards, a worked example and your mistakes, plus a self-test. At the end you write your own summary and get it checked.'));
       const actions = el('div', 'rn-actions');
       button(actions, 'Make notes', async () => {
         try { showForm = false; render(await ctx.call('generate', { chatId })); }
@@ -129,16 +129,31 @@ export function activate(ctx) {
       root.append(bar);
       root.append(el('p', 'rn-muted', `Lesson date ${record.lessonDate} · Review: ${reviewLine(record)}`));
       const notesEl = el('div', 'rn-notes'); root.append(notesEl);
-      // Interim until boards are drawn (Task 5): each board as a text outline.
+      const boardSvgs = {};
       for (const board of record.notes.boards) {
-        if (board.type !== 'figure') { markdown(notesEl, `\`\`\`text\n${boardsText([board])}\n\`\`\``, local); continue; }
-        const figure = el('figure', 'rn-figure');
-        const img = el('img');
-        img.src = svgDataUri(record.notes.figures[board.figure].svg);
-        img.alt = board.caption || 'Figure';
-        figure.append(img);
-        if (board.caption) figure.append(el('figcaption', '', board.caption));
+        const figure = el('figure', board.type === 'figure' ? 'rn-figure' : 'rn-figure rn-board');
+        figure.dataset.board = board.id;
         notesEl.append(figure);
+        const picture = el('div', 'rn-board-picture');
+        figure.append(picture);
+        if (board.caption) figure.append(el('figcaption', '', board.caption));
+        const show = svg => {
+          const img = el('img');
+          img.src = svgDataUri(svg);
+          img.alt = board.caption || 'Board';
+          // Keep small text readable: shrink at most to 80%, then scroll sideways.
+          img.addEventListener('load', () => {
+            const width = displayWidth(img.naturalWidth, picture.clientWidth - 16);
+            Object.assign(img.style, { width: `${width}px`, maxWidth: 'none' });
+          }, { once: true });
+          picture.replaceChildren(img);
+        };
+        if (board.type === 'figure') { show(record.notes.figures[board.figure].svg); continue; }
+        picture.append(el('p', 'rn-muted', 'Drawing…'));
+        renderBoardSvg(board, record.edits?.[board.id]?.elements).then(
+          svg => { if (!local.aborted) { boardSvgs[board.id] = svg; show(svg); } },
+          error => { if (!local.aborted) picture.replaceChildren(el('p', 'rn-error', `This board could not be drawn: ${message(error)}`)); },
+        );
       }
       markdown(notesEl, bodyMarkdown(record), local);
       const answers = el('div', 'rn-answers'); root.append(answers);
@@ -152,7 +167,7 @@ export function activate(ctx) {
       markdown(answersEl, answersMarkdown(record), local);
       const summaryEl = renderSummary(record, local);
       button(bar, 'Download PDF', () => printRecord(record, notesEl, answersEl, summaryEl.querySelector('.rn-summary-result')), local, { variant: 'default' });
-      button(bar, 'Download Markdown', () => downloadMarkdown(record), local);
+      button(bar, 'Download Markdown', () => downloadMarkdown(record, boardSvgs), local);
       button(bar, 'Make new notes', () => { showForm = true; void load(); }, local, { variant: 'ghost' });
     }
 
@@ -260,7 +275,4 @@ export function activate(ctx) {
   ctx.placeAction({ id: 'lesson-notes-top-bar', actionId: 'lesson-notes', location: 'top-bar', sessions: ['teaching'] });
 }
 
-// Boards load Excalidraw on demand (see excalidraw.js). Imported here, not lazily, so its
-// asset path resolves against main.js; Task 5's board renderer uses it.
-import { loadExcalidraw } from './excalidraw.js';
-export { loadExcalidraw };
+

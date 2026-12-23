@@ -259,12 +259,21 @@ function summaryCheckMarkdown(check) {
   ].join('\n');
 }
 
-/** Complete Markdown file for download. */
-function toMarkdown(record) {
+const altText = caption => String(caption ?? '').replace(/[[\]]/g, '');
+
+/** One board as Markdown: its drawn picture (boardSvgs from the browser), a figure, or a text outline. */
+function boardMarkdown(board, record, boardSvgs) {
+  const svg = board.type === 'figure' ? record.notes.figures[board.figure]?.svg : boardSvgs[board.id];
+  const heading = `### ${board.caption || board.type}`;
+  if (svg) return [heading, '', `![${altText(board.caption)}](${svgDataUri(svg)})`].join('\n');
+  return [heading, '', '```text', boardsText([board]).split('\n').slice(1).join('\n'), '```'].join('\n');
+}
+
+/** Complete Markdown file for download. boardSvgs: board id → SVG drawn in the browser. */
+function toMarkdown(record, boardSvgs = {}) {
   return [
     `# ${record.title}`, '', `*Lesson date: ${record.lessonDate} · Review: ${reviewLine(record)}*`, '',
-    // Interim until boards are drawn (Task 5): a text outline of the boards.
-    '```text', boardsText(record.notes.boards), '```', '',
+    record.notes.boards.map(board => boardMarkdown(board, record, boardSvgs)).join('\n\n'), '',
     bodyMarkdown(record).trim(),
     ...(record.summaryCheck ? ['', '## Your summary', '', summaryCheckMarkdown(record.summaryCheck)] : []),
     '', '## Answers', '', answersMarkdown(record), '',

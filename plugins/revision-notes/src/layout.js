@@ -12,7 +12,7 @@ export const CODE_FONT = 3; // Cascadia
 const PAD = 14; // inside a box
 const MARGIN = 24; // around the board
 const LINE = 1.35;
-const COLOR = { ink: '#1e1e1e', accent: '#1971c2', accentFill: '#e7f5ff', grey: '#868e96', red: '#e03131', redFill: '#ffe3e3', card: '#f8f9fa' };
+const COLOR = { ink: '#1e1e1e', accent: '#1971c2', accentFill: '#e7f5ff', grey: '#868e96', note: '#495057', red: '#e03131', redFill: '#ffe3e3', card: '#f8f9fa' };
 
 /** How many "narrow character" widths a character takes: CJK and emoji 2, combining marks 0. */
 function units(char) {
@@ -74,11 +74,26 @@ function textEl(id, text, { fontSize = 15, color = COLOR.grey, font = HAND_FONT,
 
 const place = (el, x, y) => Object.assign(el, { x: Math.round(x), y: Math.round(y) });
 
-function arrow(id, from, to, { label, color = COLOR.ink, head = 'arrow' } = {}) {
-  const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
-  const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+const centre = el => ({ x: el.x + el.width / 2, y: el.y + el.height / 2 });
+
+/** Where the line from el's centre toward `toward` leaves el's border (rectangle or ellipse). */
+function border(el, toward) {
+  const c = centre(el), dx = toward.x - c.x, dy = toward.y - c.y;
+  const rx = el.width / 2, ry = el.height / 2;
+  if (!dx && !dy) return c;
+  const t = el.type === 'ellipse'
+    ? 1 / Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2)
+    : Math.min(dx ? rx / Math.abs(dx) : Infinity, dy ? ry / Math.abs(dy) : Infinity);
+  return { x: c.x + dx * t, y: c.y + dy * t };
+}
+
+/** A line from one box's border to another's, along `route` (absolute points) when given. */
+function arrow(id, from, to, { label, color = COLOR.ink, head = 'arrow', route } = {}) {
+  const pts = route ?? [border(from, centre(to)), border(to, centre(from))];
+  const [a] = pts;
   const el = {
-    type: 'arrow', id, x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y, strokeColor: color, strokeWidth: 2, roughness: 1,
+    type: 'arrow', id, x: a.x, y: a.y, width: pts.at(-1).x - a.x, height: pts.at(-1).y - a.y,
+    points: pts.map(p => [p.x - a.x, p.y - a.y]), strokeColor: color, strokeWidth: 2, roughness: 1,
     start: { id: from.id }, end: { id: to.id }, endArrowhead: head,
   };
   if (label) el.label = { text: label, fontSize: 14, fontFamily: HAND_FONT, strokeColor: color };
@@ -163,9 +178,11 @@ const LAYOUTS = {
       children: [...nodes].map(([id, n]) => ({ id, width: n.width, height: n.height })),
       edges: b.links.map((l, i) => ({ id: `e${i}`, sources: [l.from], targets: [l.to] })),
     });
-    for (const child of graph.children) place(nodes.get(child.id), child.x, child.y);
+    for (const child of graph.children) Object.assign(nodes.get(child.id), { x: child.x, y: child.y });
+    // elkjs routes each edge around the boxes; follow its start, bends and end.
+    const routes = new Map(graph.edges.map(e => { const sec = e.sections?.[0]; return [e.id, sec && [sec.startPoint, ...(sec.bendPoints ?? []), sec.endPoint]]; }));
     const arrows = b.links.map((l, i) => arrow(`${b.id}-l${i}`, nodes.get(l.from), nodes.get(l.to), {
-      label: l.label, color: pathLinks.has(`${l.from}>${l.to}`) ? COLOR.accent : COLOR.ink,
+      label: l.label, color: pathLinks.has(`${l.from}>${l.to}`) ? COLOR.accent : COLOR.ink, route: routes.get(`e${i}`),
     }));
     return [...nodes.values(), ...arrows];
   },
@@ -178,7 +195,7 @@ const LAYOUTS = {
     const left = labels.length ? Math.max(...labels.map(l => l.width)) + 30 : 0;
     const columns = b.steps.map((s, i) => {
       const step = box(`${b.id}-s${i}`, `${i + 1}. ${s.label}`, { fontSize: 17 });
-      const why = s.why ? textEl(`${b.id}-s${i}-why`, s.why, { fontSize: 14, maxWidth: Math.max(step.width, 160) }) : null;
+      const why = s.why ? textEl(`${b.id}-s${i}-why`, s.why, { fontSize: 15, color: COLOR.note, maxWidth: Math.max(step.width, 160) }) : null;
       const code = s.code ? textEl(`${b.id}-s${i}-code`, s.code, { fontSize: 13, font: CODE_FONT, color: COLOR.ink }) : null;
       const width = Math.max(step.width, why?.width ?? 0, code?.width ?? 0);
       const height = step.height + (why ? why.height + 8 : 0) + (code ? code.height + 8 : 0);

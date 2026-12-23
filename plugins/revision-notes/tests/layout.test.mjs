@@ -100,6 +100,31 @@ test('wide and non-Latin labels stay inside their boxes', async () => {
   }
 });
 
+// A point is on a box's border when it is inside the box grown by 3 px but not inside it shrunk by 3 px.
+const onBorder = (p, box) => {
+  const inside = (pad) => p.x >= box.x - pad && p.x <= box.x + box.width + pad && p.y >= box.y - pad && p.y <= box.y + box.height + pad;
+  if (box.type === 'ellipse') {
+    const rx = box.width / 2, ry = box.height / 2, cx = box.x + rx, cy = box.y + ry;
+    const r = ((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2;
+    return r > 0.85 && r < 1.15;
+  }
+  return inside(3) && !inside(-3);
+};
+
+test('lines start and end on box borders, never at box centres', async () => {
+  for (const board of fixtures) {
+    const { skeletons } = await layoutBoard(board);
+    const byId = new Map(skeletons.map(s => [s.id, s]));
+    for (const a of skeletons.filter(s => s.type === 'arrow')) {
+      const pts = a.points ?? [[0, 0], [a.width, a.height]];
+      const start = { x: a.x + pts[0][0], y: a.y + pts[0][1] };
+      const end = { x: a.x + pts.at(-1)[0], y: a.y + pts.at(-1)[1] };
+      assert.ok(onBorder(start, byId.get(a.start.id)), `${board.type}: ${a.id} starts on ${a.start.id}'s border`);
+      assert.ok(onBorder(end, byId.get(a.end.id)), `${board.type}: ${a.id} ends on ${a.end.id}'s border`);
+    }
+  }
+});
+
 test('figure boards are not laid out', async () => {
   await assert.rejects(layoutBoard({ id: 'b1', type: 'figure', caption: 'x', figure: 'fig1' }), /figure/);
 });

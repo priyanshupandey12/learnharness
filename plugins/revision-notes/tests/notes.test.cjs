@@ -128,6 +128,23 @@ test('figures: figure boards keep only available figures; bad SVG and unknown id
   assert.equal(notes.cleanSvg('<div></div>'), null);
 });
 
+test('markdown download embeds board pictures in order with captions', () => {
+  const svg = n => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>board${n}</text></svg>`;
+  const record = { title: 'Learn RAG', lessonDate: '2026-12-11', notes: notes.validateNotes(modelOutput), reviewDates: notes.reviewDates('2026-12-11'), summaryCheck: null };
+  const md = notes.toMarkdown(record, { b1: svg(1), b2: svg(2) });
+  const first = md.indexOf(`![The big idea](${notes.svgDataUri(svg(1))})`), second = md.indexOf(`![Watch out](${notes.svgDataUri(svg(2))})`);
+  assert.ok(first > 0 && second > first, 'both boards embedded, in order');
+  assert.ok(md.lastIndexOf('The big idea', first) < first && md.indexOf('### The big idea') >= 0 && md.indexOf('### The big idea') < first, 'caption precedes its picture');
+  assert.doesNotMatch(md, /mermaid/i);
+  assert.ok(md.trimEnd().endsWith('A5') && md.indexOf('## Answers') > second);
+});
+
+test('markdown download falls back to a board outline when its picture is missing', () => {
+  const record = { title: 'Learn RAG', lessonDate: '2026-12-11', notes: notes.validateNotes(modelOutput), reviewDates: notes.reviewDates('2026-12-11'), summaryCheck: null };
+  const md = notes.toMarkdown(record, {});
+  assert.ok(md.includes('### Watch out') && md.includes('Calls only read weights'));
+});
+
 test('review dates are 1, 7 and 30 days after the lesson', () => {
   assert.deepEqual(notes.reviewDates('2026-12-11'), [{ days: 1, date: '2026-12-12' }, { days: 7, date: '2026-12-18' }, { days: 30, date: '2027-01-10' }]);
 });
