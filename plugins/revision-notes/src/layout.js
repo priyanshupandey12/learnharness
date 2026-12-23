@@ -1,0 +1,256 @@
+// Lay out a board as Excalidraw element skeletons. Claude never gives
+// coordinates: every position comes from here. Pure data — no DOM, no
+// Excalidraw import — so it runs in tests and before Excalidraw has loaded.
+import ELK from 'elkjs/lib/elk.bundled.js';
+
+export const MAX_TEXT_WIDTH = 220;
+export const MAX_CODE_WIDTH = 420;
+export const HERO_WIDTH = 360; // the big-idea card
+export const HERO_FONT_SIZE = 24;
+export const HAND_FONT = 5; // Excalifont
+export const CODE_FONT = 3; // Cascadia
+const PAD = 14; // inside a box
+const MARGIN = 24; // around the board
+const LINE = 1.35;
+const COLOR = { ink: '#1e1e1e', accent: '#1971c2', accentFill: '#e7f5ff', grey: '#868e96', red: '#e03131', redFill: '#ffe3e3', card: '#f8f9fa' };
+
+/** How many "narrow character" widths a character takes: CJK and emoji 2, combining marks 0. */
+function units(char) {
+  const c = char.codePointAt(0);
+  if ((c >= 0x0300 && c <= 0x036f) || (c >= 0x0900 && c <= 0x0903) || (c >= 0x093a && c <= 0x094f) || (c >= 0x0951 && c <= 0x0957)
+    || (c >= 0x0962 && c <= 0x0963) || c === 0x200d || (c >= 0xfe00 && c <= 0xfe0f)) return 0;
+  if ((c >= 0x1100 && c <= 0x115f) || (c >= 0x2e80 && c <= 0xa4cf) || (c >= 0xac00 && c <= 0xd7a3) || (c >= 0xf900 && c <= 0xfaff)
+    || (c >= 0xfe30 && c <= 0xfe4f) || (c >= 0xff00 && c <= 0xff60) || (c >= 0x1f000 && c <= 0x1faff) || (c >= 0x20000 && c <= 0x3fffd)) return 2;
+  return 1;
+}
+const lineWidth = (line, fontSize) => [...line].reduce((sum, ch) => sum + units(ch), 0) * fontSize * 0.6;
+
+/** Size of already-wrapped text (lines split on "\n"). */
+export function measure(text, fontSize) {
+  const lines = String(text).split('\n');
+  return { width: Math.max(0, ...lines.map(l => lineWidth(l, fontSize))), height: lines.length * fontSize * LINE };
+}
+
+/** Wrap each paragraph to maxWidth, breaking inside words that are wider on their own (CJK has no spaces). */
+export function wrap(text, fontSize, maxWidth = MAX_TEXT_WIDTH) {
+  const out = [];
+  for (const paragraph of String(text).split('\n')) {
+    let line = '';
+    const push = () => { out.push(line); line = ''; };
+    for (const word of paragraph.split(' ')) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (lineWidth(candidate, fontSize) <= maxWidth) { line = candidate; continue; }
+      if (line) push();
+      if (lineWidth(word, fontSize) <= maxWidth) { line = word; continue; }
+      for (const ch of word) {
+        if (lineWidth(line + ch, fontSize) > maxWidth && line) push();
+        line += ch;
+      }
+    }
+    push();
+  }
+  return out.join('\n');
+}
+
+const textSize = (text, fontSize, maxWidth) => { const wrapped = wrap(text, fontSize, maxWidth); return { wrapped, ...measure(wrapped, fontSize) }; };
+
+/** A box sized to its label. Position is set later with place(). */
+function box(id, text, { fontSize = 18, minWidth = 110, shape = 'rectangle', stroke = COLOR.ink, fill = COLOR.card, align = 'center', maxWidth } = {}) {
+  const t = textSize(text, fontSize, maxWidth);
+  const grow = shape === 'ellipse' ? 1.45 : 1;
+  return {
+    type: shape, id, x: 0, y: 0,
+    width: Math.ceil(Math.max(minWidth, t.width * grow + 2 * PAD)), height: Math.ceil(t.height * grow + 2 * PAD),
+    strokeColor: stroke, backgroundColor: fill, fillStyle: 'solid', roughness: 1, strokeWidth: 2, roundness: shape === 'rectangle' ? { type: 3 } : null,
+    label: { text: t.wrapped, fontSize, fontFamily: HAND_FONT, textAlign: align, verticalAlign: 'middle', strokeColor: COLOR.ink },
+  };
+}
+
+function textEl(id, text, { fontSize = 15, color = COLOR.grey, font = HAND_FONT, maxWidth = font === CODE_FONT ? MAX_CODE_WIDTH : MAX_TEXT_WIDTH } = {}) {
+  const t = font === CODE_FONT ? { wrapped: text, ...measure(text, fontSize) } : textSize(text, fontSize, maxWidth);
+  if (font === CODE_FONT && t.width > maxWidth) Object.assign(t, textSize(text, fontSize, maxWidth));
+  return { type: 'text', id, x: 0, y: 0, width: Math.ceil(t.width), height: Math.ceil(t.height), text: t.wrapped, fontSize, fontFamily: font, strokeColor: color, textAlign: 'left', verticalAlign: 'top' };
+}
+
+const place = (el, x, y) => Object.assign(el, { x: Math.round(x), y: Math.round(y) });
+
+function arrow(id, from, to, { label, color = COLOR.ink, head = 'arrow' } = {}) {
+  const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  const el = {
+    type: 'arrow', id, x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y, strokeColor: color, strokeWidth: 2, roughness: 1,
+    start: { id: from.id }, end: { id: to.id }, endArrowhead: head,
+  };
+  if (label) el.label = { text: label, fontSize: 14, fontFamily: HAND_FONT, strokeColor: color };
+  return el;
+}
+
+/** Shift everything so the board starts at MARGIN, and measure it. */
+function finish(skeletons) {
+  const solid = skeletons.filter(s => s.type !== 'arrow');
+  const minX = Math.min(...solid.map(s => s.x)), minY = Math.min(...solid.map(s => s.y));
+  for (const s of skeletons) { s.x += MARGIN - minX; s.y += MARGIN - minY; }
+  return {
+    skeletons,
+    width: Math.ceil(Math.max(...solid.map(s => s.x + s.width)) + MARGIN),
+    height: Math.ceil(Math.max(...solid.map(s => s.y + s.height)) + MARGIN),
+  };
+}
+
+/** Lay boxes out in rows of `columns`, each row as tall as its tallest box. */
+function grid(items, columns, gap = 24, top = 0) {
+  const width = Math.max(...items.map(b => b.width));
+  let y = top;
+  for (let i = 0; i < items.length; i += columns) {
+    const row = items.slice(i, i + columns);
+    const height = Math.max(...row.map(b => b.height));
+    row.forEach((b, j) => { b.width = width; b.height = height; place(b, j * (width + gap), y); });
+    y += height + gap;
+  }
+  return y;
+}
+
+const LAYOUTS = {
+  bigIdea(b) {
+    const card = box(`${b.id}-idea`, [b.title, b.text].filter(Boolean).join('\n\n'), { fontSize: HERO_FONT_SIZE, stroke: COLOR.accent, fill: COLOR.accentFill, maxWidth: HERO_WIDTH });
+    return [place(card, 0, 0)];
+  },
+
+  // Root in the middle, branches alternating right and left, leaves on the outer side.
+  mindMap(b) {
+    const root = box(`${b.id}-root`, b.root, { fontSize: 22, shape: 'ellipse', stroke: COLOR.accent, fill: COLOR.accentFill });
+    const sides = { right: [], left: [] };
+    const out = [root];
+    b.branches.forEach((branch, i) => {
+      const node = box(`${b.id}-br${i}`, branch.label, { fontSize: 18, stroke: COLOR.accent });
+      const leaves = branch.leaves.map((leaf, j) => box(`${b.id}-br${i}-lf${j}`, leaf, { fontSize: 15, minWidth: 80, fill: '#ffffff' }));
+      const leavesHeight = leaves.reduce((h, l) => h + l.height, 0) + Math.max(0, leaves.length - 1) * 10;
+      sides[i % 2 ? 'left' : 'right'].push({ node, leaves, height: Math.max(node.height, leavesHeight) });
+    });
+    const heights = Object.values(sides).map(list => list.reduce((h, g) => h + g.height, 0) + Math.max(0, list.length - 1) * 24);
+    place(root, -root.width / 2, Math.max(...heights) / 2 - root.height / 2);
+    for (const [side, list] of Object.entries(sides)) {
+      const sideHeight = list.reduce((h, g) => h + g.height, 0) + Math.max(0, list.length - 1) * 24;
+      let y = Math.max(...heights) / 2 - sideHeight / 2;
+      const dir = side === 'right' ? 1 : -1;
+      for (const g of list) {
+        const nodeX = dir > 0 ? root.x + root.width + 60 : root.x - 60 - g.node.width;
+        place(g.node, nodeX, y + g.height / 2 - g.node.height / 2);
+        out.push(g.node, arrow(`${g.node.id}-a`, root, g.node, { color: COLOR.accent, head: null }));
+        const leavesHeight = g.leaves.reduce((h, l) => h + l.height, 0) + Math.max(0, g.leaves.length - 1) * 10;
+        let ly = y + g.height / 2 - leavesHeight / 2;
+        for (const leaf of g.leaves) {
+          place(leaf, dir > 0 ? g.node.x + g.node.width + 40 : g.node.x - 40 - leaf.width, ly);
+          ly += leaf.height + 10;
+          out.push(leaf, arrow(`${leaf.id}-a`, g.node, leaf, { color: COLOR.grey, head: null }));
+        }
+        y += g.height + 24;
+      }
+    }
+    return out;
+  },
+
+  // Layered top-down graph (elkjs); the first-principles path is drawn in the accent colour.
+  async conceptMap(b) {
+    const onPath = new Set(b.path);
+    const pathLinks = new Set(b.path.slice(1).map((id, i) => `${b.path[i]}>${id}`));
+    const nodes = new Map(b.nodes.map(n => [n.id, box(`${b.id}-n-${n.id}`, n.label, {
+      fontSize: 17, stroke: onPath.has(n.id) ? COLOR.accent : COLOR.ink, fill: onPath.has(n.id) ? COLOR.accentFill : COLOR.card,
+    })]));
+    const graph = await new ELK().layout({
+      id: 'root',
+      layoutOptions: { 'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.spacing.nodeNode': '40', 'elk.layered.spacing.nodeNodeBetweenLayers': '80' },
+      children: [...nodes].map(([id, n]) => ({ id, width: n.width, height: n.height })),
+      edges: b.links.map((l, i) => ({ id: `e${i}`, sources: [l.from], targets: [l.to] })),
+    });
+    for (const child of graph.children) place(nodes.get(child.id), child.x, child.y);
+    const arrows = b.links.map((l, i) => arrow(`${b.id}-l${i}`, nodes.get(l.from), nodes.get(l.to), {
+      label: l.label, color: pathLinks.has(`${l.from}>${l.to}`) ? COLOR.accent : COLOR.ink,
+    }));
+    return [...nodes.values(), ...arrows];
+  },
+
+  // Steps left to right, one row per lane; the "why" (and any code) under each step.
+  process(b) {
+    const lanes = b.lanes.length ? b.lanes : [''];
+    const laneOf = s => Math.max(0, lanes.indexOf(s.lane ?? lanes[0]));
+    const labels = b.lanes.length ? lanes.map((name, i) => textEl(`${b.id}-lane${i}`, name, { fontSize: 16, color: COLOR.ink })) : [];
+    const left = labels.length ? Math.max(...labels.map(l => l.width)) + 30 : 0;
+    const columns = b.steps.map((s, i) => {
+      const step = box(`${b.id}-s${i}`, `${i + 1}. ${s.label}`, { fontSize: 17 });
+      const why = s.why ? textEl(`${b.id}-s${i}-why`, s.why, { fontSize: 14, maxWidth: Math.max(step.width, 160) }) : null;
+      const code = s.code ? textEl(`${b.id}-s${i}-code`, s.code, { fontSize: 13, font: CODE_FONT, color: COLOR.ink }) : null;
+      const width = Math.max(step.width, why?.width ?? 0, code?.width ?? 0);
+      const height = step.height + (why ? why.height + 8 : 0) + (code ? code.height + 8 : 0);
+      return { step, why, code, width, height, lane: laneOf(s) };
+    });
+    const rowHeight = lanes.map((_, lane) => Math.max(60, ...columns.filter(c => c.lane === lane).map(c => c.height)));
+    const rowTop = rowHeight.map((_, i) => rowHeight.slice(0, i).reduce((h, r) => h + r + 30, 0));
+    labels.forEach((l, i) => place(l, 0, rowTop[i] + 10));
+    const out = [...labels];
+    let x = left;
+    for (const c of columns) {
+      let y = rowTop[c.lane];
+      place(c.step, x + (c.width - c.step.width) / 2, y); y += c.step.height + 8;
+      out.push(c.step);
+      if (c.why) { out.push(place(c.why, x + (c.width - c.why.width) / 2, y)); y += c.why.height + 8; }
+      if (c.code) out.push(place(c.code, x + (c.width - c.code.width) / 2, y));
+      x += c.width + 60;
+    }
+    columns.slice(1).forEach((c, i) => out.push(arrow(`${b.id}-a${i}`, columns[i].step, c.step)));
+    return out;
+  },
+
+  cards(b) {
+    const title = b.title ? textEl(`${b.id}-title`, b.title, { fontSize: 22, color: COLOR.ink }) : null;
+    const cards = b.cards.map((c, i) => box(`${b.id}-c${i}`,
+      [`${c.star ? '★ ' : ''}${c.title}`, c.text, c.mono].filter(Boolean).join('\n\n'),
+      { fontSize: 16, align: 'left', stroke: c.star ? COLOR.red : COLOR.ink }));
+    grid(cards, 3, 24, title ? title.height + 16 : 0);
+    return [...(title ? [place(title, 0, 0)] : []), ...cards];
+  },
+
+  example(b) {
+    const steps = b.steps.map((s, i) => box(`${b.id}-e${i}`, [`${i + 1}. ${s.label}`, s.result].filter(Boolean).join('\n\n'), { fontSize: 16 }));
+    let x = 0;
+    for (const s of steps) { place(s, x, 0); x += s.width + 60; }
+    return [...steps, ...steps.slice(1).map((s, i) => arrow(`${b.id}-a${i}`, steps[i], s))];
+  },
+
+  // Bars scaled to the largest value; the value above each bar, its name below.
+  chart(b) {
+    const max = Math.max(...b.bars.map(bar => Math.abs(bar.value))) || 1;
+    const out = [];
+    const unit = b.unit ? textEl(`${b.id}-unit`, b.unit, { fontSize: 15 }) : null;
+    if (unit) out.push(place(unit, 0, 0));
+    const top = unit ? unit.height + 30 : 30, barMax = 180;
+    let x = 0;
+    b.bars.forEach((bar, i) => {
+      const name = textEl(`${b.id}-name${i}`, bar.label, { fontSize: 14, color: COLOR.ink, maxWidth: 120 });
+      const value = textEl(`${b.id}-val${i}`, String(bar.value), { fontSize: 14 });
+      const slot = Math.max(56, name.width, value.width);
+      const h = Math.max(4, Math.round((Math.abs(bar.value) / max) * barMax));
+      const rect = { type: 'rectangle', id: `${b.id}-bar${i}`, x: 0, y: 0, width: 56, height: h, strokeColor: COLOR.accent, backgroundColor: COLOR.accentFill, fillStyle: 'hachure', roughness: 1, strokeWidth: 2 };
+      place(rect, x + (slot - 56) / 2, top + barMax - h);
+      place(value, x + (slot - value.width) / 2, top + barMax - h - value.height - 6);
+      place(name, x + (slot - name.width) / 2, top + barMax + 8);
+      out.push(rect, value, name);
+      x += slot + 36;
+    });
+    return out;
+  },
+
+  mistakes(b) {
+    const notes = b.items.map((m, i) => box(`${b.id}-m${i}`,
+      [`I thought: ${m.thought}`, `Actually: ${m.truth}`, m.why ? `Why: ${m.why}` : ''].filter(Boolean).join('\n\n'),
+      { fontSize: 16, align: 'left', stroke: COLOR.red, fill: COLOR.redFill }));
+    grid(notes, 2);
+    return notes;
+  },
+};
+
+/** Lay out one board. Figure boards are pictures, not layouts. */
+export async function layoutBoard(board) {
+  if (board.type === 'figure' || !LAYOUTS[board.type]) throw new Error(`Board type ${board.type} is not laid out (figure boards show their picture).`);
+  return finish(await LAYOUTS[board.type](board));
+}
