@@ -7,6 +7,8 @@ import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
+import { LearnerImageStrip, useLearnerImageClipboard, type LearnerImageClipboard } from "./learner-image-clipboard";
+import type { CaptureClipboardSubmission } from "./plugin-submission-adapters";
 
 /**
  * The chat composer — content row ONLY (the persistent rounded shell lives in
@@ -62,6 +64,7 @@ export function ChatSessionComposer({
 	nextProblem,
 	onNext,
 	pendingInput = false,
+	clipboard,
 }: {
 	busy: boolean;
 	value: string;
@@ -79,10 +82,11 @@ export function ChatSessionComposer({
 	nextProblem?: boolean;
 	onNext?: () => void;
 	pendingInput?: boolean;
+	clipboard?: LearnerImageClipboard;
 }) {
 	const [draft, setDraft] = useState(value);
 	useLayoutEffect(() => { setDraft(value); }, [revision, value]);
-	const canSend = sendAllowed && (draft.trim().length > 0 || dictationActive || pendingInput);
+	const canSend = draft.trim().length > 0 || dictationActive || pendingInput;
 	const applyDraft = useCallback((next: string) => {
 		setDraft(next);
 		onChange(next);
@@ -98,12 +102,14 @@ export function ChatSessionComposer({
 			onSend={onSend}
 			onStop={onStop}
 			canSend={canSend}
+			sendAllowed={sendAllowed}
 			autoFocus={autoFocus}
 			inputRef={inputRef}
 			onEscape={onEscape}
 			placeholder={placeholder}
 			nextProblem={nextProblem}
 			onNext={onNext}
+			clipboard={clipboard}
 		/>
 	);
 }
@@ -116,7 +122,10 @@ export function Composer({
 	onChange,
 	onSend,
 	onStop,
-	canSend,
+	canSend: canSendWithoutImages,
+	sendAllowed = true,
+	starting = false,
+	sendLabel = "Send",
 	autoFocus,
 	inputRef,
 	onEscape,
@@ -125,15 +134,20 @@ export function Composer({
 	onNext,
 	defaultDropTarget = true,
 	fileInsertion = true,
+	clipboard,
 }: {
 	className?: string;
 	dictationSlot?: ReactNode;
 	busy: boolean;
 	value: string;
 	onChange: (v: string) => void;
-	onSend: () => void;
+	onSend: (captureImages?: CaptureClipboardSubmission) => void;
 	onStop: () => void;
 	canSend: boolean;
+	sendAllowed?: boolean;
+	/** Session creation locks the source snapshot until navigation or refusal. */
+	starting?: boolean;
+	sendLabel?: string;
 	autoFocus?: boolean;
 	/** The page's handle to the textarea — the dictation-end focus (owner,
 	 *  2026-10-01): a run ending hands the cursor to the bare composer. */
@@ -155,12 +169,19 @@ export function Composer({
 	/** Neutral plugin composers opt out without changing core defaults. */
 	defaultDropTarget?: boolean;
 	fileInsertion?: boolean;
+	/** Learner composers paste by default. Chat retains its draft above the
+	 * morphing dock; the plugin-only composer explicitly opts out. */
+	clipboard?: LearnerImageClipboard | false;
 }) {
 	const controller = useOptionalInteractionLayers();
+	const local = useLearnerImageClipboard(clipboard === undefined && !starting);
+	const images = clipboard === false ? undefined : clipboard ?? local;
+	const canSend = sendAllowed && (canSendWithoutImages || !!images?.images.length);
 	const act = () => {
+		if (starting) return;
 		const action = enterAction({ busy, canSend, nextProblem });
 		if (action === "stop") onStop();
-		else if (action === "send") onSend();
+		else if (action === "send") onSend(images?.capture);
 		else if (action === "next") onNext?.();
 	};
 	const ownInputRef = useRef<HTMLDivElement>(null);
@@ -168,16 +189,21 @@ export function Composer({
 	return (
 		<form
 			data-testid="composer"
-			className={cn("flex items-end gap-1.5 p-1.5", className)}
+			aria-busy={starting || undefined}
+			inert={starting || undefined}
+			className="flex flex-col gap-1.5 p-1.5"
 			onSubmit={(e) => {
 				e.preventDefault();
 				act();
 			}}
 		>
+			{images && <LearnerImageStrip clipboard={images} />}
+			<div className={cn("flex items-end gap-1.5", className)}>
 			<PathInput
 				ref={editorRef}
 				value={value}
 				onValueChange={onChange}
+				onPasteImages={images?.onPasteImages}
 				defaultDropTarget={defaultDropTarget}
 				fileInsertion={fileInsertion}
 				onKeyDown={(e) => {
@@ -206,7 +232,7 @@ export function Composer({
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
 			<AttachFilesButton editorRef={editorRef} />
-			{dictationSlot && <div className="lh-composer-dictation">{dictationSlot}</div>}
+			{dictationSlot && <div className="lh-editorial-dictation">{dictationSlot}</div>}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);
@@ -234,8 +260,8 @@ export function Composer({
 				) : (
 					<button
 						type="submit"
-						aria-label={busy && !canSend ? "Stop" : "Send"}
-						disabled={!busy && !canSend}
+						aria-label={busy && !canSend ? "Stop" : sendLabel}
+						disabled={starting || (!busy && !canSend)}
 						className={cn(
 							"flex size-10 shrink-0 items-center justify-center rounded-[10px] transition-colors",
 							busy && !canSend
@@ -246,6 +272,7 @@ export function Composer({
 						{busy && !canSend ? <SquareIcon className="size-4" /> : <CornerDownLeftIcon className="size-5" />}
 					</button>
 				)}
+			</div>
 		</form>
 	);
 }

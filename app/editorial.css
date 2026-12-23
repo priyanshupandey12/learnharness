@@ -131,7 +131,7 @@ html[data-theme="editorial"] .lh-message-composer > button[type="submit"] {
 	grid-column: 3;
 }
 
-.lh-composer-dictation {
+.lh-editorial-dictation {
 	display: flex;
 	min-width: 0;
 	align-self: center;
@@ -147,14 +147,7 @@ html[data-theme="editorial"] [data-question-options] button[aria-checked="true"]
 	background: var(--lh-session-quiet);
 }
 
-.lh-plan-docked {
-	width: clamp(17rem, 28%, 22rem);
-	min-width: 0;
-	border-left: 1px solid var(--border);
-	background: var(--lh-session-panel);
-}
-
-html[data-theme="editorial"] [data-testid="plan-popup"]:not([data-plan-docked]) {
+html[data-theme="editorial"] [data-testid="plan-popup"] {
 	background: var(--lh-session-panel);
 }
 
