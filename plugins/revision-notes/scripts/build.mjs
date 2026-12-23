@@ -25,7 +25,8 @@ await Promise.all([
   (async () => {
     const excalidraw = path.join(root, 'node_modules/@excalidraw/excalidraw/dist/prod');
     const [own, theirs] = await Promise.all([readFile(path.join(root, 'src/styles.css'), 'utf8'), readFile(path.join(excalidraw, 'index.css'), 'utf8')]);
-    await writeFile(path.join(out, 'styles.css'), `${own}\n${theirs}`);
+    // Excalidraw's CSS loads its UI fonts from "./fonts/…"; ours live under assets/.
+    await writeFile(path.join(out, 'styles.css'), `${own}\n${theirs.replaceAll('url("./fonts/', 'url("./assets/fonts/')}`);
     await cp(path.join(excalidraw, 'fonts'), path.join(out, 'assets/fonts'), { recursive: true });
   })(),
 ]);

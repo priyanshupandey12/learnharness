@@ -238,19 +238,24 @@ const LAYOUTS = {
         [`${c.star ? '★ ' : ''}${c.title}`, c.text, c.beyond ? '(beyond the lesson)' : ''].filter(Boolean).join('\n\n'),
         { fontSize: 16, align: 'left', stroke: c.star ? COLOR.red : COLOR.ink });
       if (c.mono) {
+        // Words and code as separate texts with real padding, grouped so they move with the card.
+        const words = textEl(`${card.id}-text`, card.label.text, { fontSize: card.label.fontSize, color: COLOR.ink });
         const code = textEl(`${card.id}-code`, c.mono, { fontSize: 14, font: CODE_FONT, color: COLOR.ink, maxWidth: CARD_CODE_WIDTH });
-        code.customData = { inside: card.id };
-        card.label.verticalAlign = 'top';
-        const textHeight = measure(card.label.text, card.label.fontSize).height;
-        card.width = Math.max(card.width, code.width + 2 * PAD);
-        card.height = Math.max(card.height, Math.ceil(textHeight + 2 * PAD + code.height + 10));
-        codes.push({ card, code, top: PAD + textHeight + 10 });
+        delete card.label;
+        for (const el of [card, words, code]) el.groupIds = [card.id];
+        for (const el of [words, code]) el.customData = { inside: card.id };
+        card.width = Math.max(card.width, words.width + 2 * PAD, code.width + 2 * PAD);
+        card.height = Math.max(card.height, Math.ceil(PAD + words.height + 10 + code.height + PAD));
+        codes.push({ card, words, code });
       }
       return card;
     });
     grid(cards, 3, 24, title ? title.height + 16 : 0);
-    for (const { card, code, top } of codes) place(code, card.x + PAD, card.y + top);
-    return [...(title ? [place(title, 0, 0)] : []), ...cards, ...codes.map(c => c.code)];
+    for (const { card, words, code } of codes) {
+      place(words, card.x + PAD, card.y + PAD);
+      place(code, card.x + PAD, words.y + words.height + 10);
+    }
+    return [...(title ? [place(title, 0, 0)] : []), ...cards, ...codes.flatMap(c => [c.words, c.code])];
   },
 
   example(b) {

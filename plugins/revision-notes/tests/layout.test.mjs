@@ -135,22 +135,25 @@ test('a card from beyond the lesson says so on the board', async () => {
   assert.doesNotMatch(card.label.text, /\*/);
 });
 
-test('formulas and code on cards are monospace text inside the card, below its label', async () => {
+test('formula cards: padded text and monospace code inside the card, grouped with it', async () => {
   const [board] = validateBoards([{ id: 'b1', type: 'cards', caption: 'Formulas', title: 'Formulas', cards: [
     { title: 'Cosine similarity', text: 'Angle between two vectors.', mono: 'cos(a, b) = a·b / (|a| |b|)' },
     { title: 'Plain', text: 'No formula here.' },
   ] }], { figureIds: new Set() });
   const { skeletons } = await layoutBoard(board);
   const card = skeletons.find(s => s.id === 'b1-c0');
-  const code = skeletons.find(s => s.type === 'text' && s.customData?.inside === 'b1-c0');
-  assert.ok(code, 'a code text element belongs to the card');
+  const words = skeletons.find(s => s.id === 'b1-c0-text');
+  const code = skeletons.find(s => s.id === 'b1-c0-code');
+  assert.equal(card.label, undefined, 'the card itself carries no label');
+  assert.ok(words.text.startsWith('Cosine similarity\n\n'));
+  assert.equal(words.text.replace(/\s+/g, ' '), 'Cosine similarity Angle between two vectors.');
   assert.equal(code.fontFamily, CODE_FONT);
   assert.equal(code.text, 'cos(a, b) = a·b / (|a| |b|)');
-  assert.doesNotMatch(card.label.text, /cos\(a/);
-  assert.equal(card.label.verticalAlign, 'top');
-  assert.ok(code.x >= card.x && code.y >= card.y && code.x + code.width <= card.x + card.width && code.y + code.height <= card.y + card.height, 'inside the card');
-  const labelHeight = measure(card.label.text, card.label.fontSize).height;
-  assert.ok(code.y >= card.y + labelHeight, 'below the label text');
+  const inside = el => el.x >= card.x + 10 && el.y >= card.y + 10 && el.x + el.width <= card.x + card.width - 10 && el.y + el.height <= card.y + card.height - 10;
+  assert.ok(inside(words) && inside(code), 'padded inside the card');
+  assert.ok(code.y >= words.y + words.height, 'code below the words');
+  for (const el of [card, words, code]) assert.deepEqual(el.groupIds, ['b1-c0'], `${el.id} moves with the card`);
+  assert.ok(skeletons.find(s => s.id === 'b1-c1').label, 'cards without a formula keep their label');
 });
 
 // Excalidraw re-measures text with real fonts and can grow a box; the second layout pass

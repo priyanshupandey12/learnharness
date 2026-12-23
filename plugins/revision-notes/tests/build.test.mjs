@@ -34,6 +34,18 @@ test('every built file except main, styles, backend and metadata lives under ass
   assert.deepEqual(stray, []);
 });
 
+// styles.css is served at assets/styles.css's sibling path; the host only serves assets/**,
+// so Excalidraw's "./fonts/…" must become "./assets/fonts/…" and point at shipped files.
+test('Excalidraw CSS font URLs point at shipped files under assets/', () => {
+  const css = read('styles.css');
+  const urls = [...css.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map(m => m[1]).filter(u => /fonts\//.test(u));
+  assert.ok(urls.length > 0, 'Excalidraw CSS references its fonts');
+  for (const url of urls) {
+    assert.ok(url.startsWith('./assets/fonts/'), `${url} is served`);
+    assert.ok(fs.existsSync(path.join(dist, url)), `${url} exists`);
+  }
+});
+
 test('styles include Excalidraw CSS', () => {
   assert.ok(read('styles.css').includes('.excalidraw'));
 });
