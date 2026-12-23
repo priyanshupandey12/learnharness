@@ -7,6 +7,7 @@ const notesLib = require('./notes.cjs');
 const FORMAT_VERSION = notesLib.NOTES_FORMAT;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_SUMMARY_CHARS = 4000;
+const MAX_BOARD_CHARS = 2_000_000; // one edited board's elements, as JSON
 
 function fail(message) { throw new Error(message); }
 
@@ -165,6 +166,33 @@ function activate(ctx) {
     const latest = store.get(chatId);
     if (latest?.createdAt !== record.createdAt) fail('The notes changed while checking. Try again.');
     store.put({ ...latest, summaryCheck: { summary: text, ...check, checkedAt: new Date().toISOString() } });
+    notify(chatId);
+    return state(chatId);
+  });
+  /** The current notes for a board edit, refusing stale notes and unknown or figure boards. */
+  function editable(chatId, boardId, createdAt) {
+    checkId(chatId);
+    const record = store.get(chatId);
+    if (record?.version !== FORMAT_VERSION) fail('Make the notes first.');
+    if (record.createdAt !== createdAt) fail('These notes changed. Reopen them and try again.');
+    const board = record.notes.boards.find(b => b.id === boardId);
+    if (!board || board.type === 'figure') fail('That board is not in these notes.');
+    return record;
+  }
+  register('save-board', ({ chatId, boardId, createdAt, elements }) => {
+    const record = editable(chatId, boardId, createdAt);
+    if (!Array.isArray(elements)) fail('The drawing could not be read.');
+    // Pasted pictures are not stored: drop image elements (their files are never sent on).
+    const kept = elements.filter(e => e && typeof e === 'object' && e.type !== 'image');
+    if (JSON.stringify(kept).length > MAX_BOARD_CHARS) fail('This drawing is too big to save.');
+    store.put({ ...record, edits: { ...record.edits, [boardId]: { elements: kept, savedAt: new Date().toISOString() } } });
+    notify(chatId);
+    return state(chatId);
+  });
+  register('reset-board', ({ chatId, boardId, createdAt }) => {
+    const record = editable(chatId, boardId, createdAt);
+    const { [boardId]: _removed, ...edits } = record.edits ?? {};
+    store.put({ ...record, edits });
     notify(chatId);
     return state(chatId);
   });

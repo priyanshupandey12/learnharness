@@ -1,5 +1,6 @@
 import { toMarkdown, answersMarkdown, bodyMarkdown, reviewLine, summaryCheckMarkdown, svgDataUri } from './notes.cjs';
-import { renderBoardSvg, displayWidth } from './render.js';
+import { renderBoardSvg, displayWidth, sceneElements } from './render.js';
+import { openBoardEditor } from './editor.js';
 
 const notesIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>';
 
@@ -149,6 +150,18 @@ export function activate(ctx) {
           picture.replaceChildren(img);
         };
         if (board.type === 'figure') { show(record.notes.figures[board.figure].svg); continue; }
+        const edited = record.edits?.[board.id]?.elements;
+        const tools = el('div', 'rn-board-tools'); figure.append(tools);
+        if (edited) tools.append(el('span', 'rn-muted', 'Edited by you'));
+        button(tools, 'Edit', async () => {
+          const elements = await sceneElements(board, edited);
+          const ids = { chatId, boardId: board.id, createdAt: record.createdAt };
+          openBoardEditor(ctx.ui, {
+            title: board.caption || 'Board', elements, signal: local,
+            onSave: async next => { const state = await ctx.call('save-board', { ...ids, elements: next }); if (!signal.aborted) render(state); },
+            onReset: async () => { const state = await ctx.call('reset-board', ids); if (!signal.aborted) render(state); },
+          });
+        }, local, { variant: 'ghost' });
         picture.append(el('p', 'rn-muted', 'Drawing…'));
         renderBoardSvg(board, record.edits?.[board.id]?.elements).then(
           svg => { if (!local.aborted) { boardSvgs[board.id] = svg; show(svg); } },

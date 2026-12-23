@@ -31,3 +31,11 @@
 .rn-board .rn-board-picture img{max-width:100%;height:auto}
 .rn-board .rn-board-picture .rn-muted{margin:12px 0;color:#555}
 .rn-board .rn-board-picture img{border:0;padding:0;border-radius:0;background:none}
+.rn-board-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:4px}
+.rn-board-tools .rn-muted{margin:0}
+/* The board editor fills the overlay; Excalidraw needs a sized box. */
+.rn-editor{display:flex;flex-direction:column;height:100%;min-height:0;box-sizing:border-box;padding:12px}
+.rn-editor-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding-right:48px}
+.rn-editor-title{font-weight:600;margin-right:auto}
+.rn-editor-status{color:var(--destructive,#b42318);font-size:.875rem}
+.rn-editor-canvas{flex:1;min-height:70vh;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff}
