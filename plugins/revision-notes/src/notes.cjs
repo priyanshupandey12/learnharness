@@ -1,4 +1,5 @@
 'use strict';
+const { validateBoards, boardsText } = require('./boards.cjs');
 // Pure helpers: read a lesson record + graph, build the model prompt, validate
 // the model's JSON, and render notes as Markdown. No I/O here.
 
@@ -76,86 +77,42 @@ function planTopics(session) {
   return (session.tree?.nodes ?? []).map(n => n?.title).filter(t => typeof t === 'string');
 }
 
-const NOTES_FORMAT = 5;
-const MAX_NOTES_MARKDOWN = 30000;
+const NOTES_FORMAT = 6;
 const CHECK_STATUSES = ['covered', 'partial', 'missed'];
 
-const SYSTEM_PROMPT = `You write revision notes for one finished lesson: the kind of short, visual cheat sheet a top student makes to teach themselves the topic again. Notes TEACH the subject; they are not a report about the lesson.
+const SYSTEM_PROMPT = `You write revision notes for one finished lesson: the kind of short, fully visual cheat sheet a top student makes to teach themselves the topic again. Notes TEACH the subject; they are not a report about the lesson.
 
 Rules:
 - Plain, direct English. Short lines. No filler, no "in this lesson", no "the learner".
 - Use ONLY facts, numbers, formulas, examples and rules that appear in the lesson transcript. Never add numbers, thresholds or rules from general knowledge, even if true.
 - Two exceptions, in the "Terms" and "Use cases" sections only: you may add definitions and real-world uses from general knowledge, but mark every such item with the tag "*(beyond the lesson)*". Never present them as taught.
 - Build everything from first principles: start from the most basic facts and show how each idea follows from earlier ones. Never use a technical term before it is defined, either in the text or in "Terms".
-- Prefer tables, numbered steps, diagrams and short code over paragraphs. No paragraph longer than 2 sentences.
+- Show, don't tell: everything becomes a drawn board with short labels. No sentence longer than 20 words.
 - Reply with ONE JSON object and nothing else.`;
 
-const NOTES_SPEC = `The "markdown" field holds the notes, using exactly these sections in this order (## headings). Leave out a section marked optional when the lesson gives nothing for it.
+const NOTES_SPEC = `The "boards" field holds the notes as a list of BOARDS: pictures the app draws by hand. You describe only WHAT is on each board and how things connect; the app places everything, so give no coordinates, sizes or colours, and no diagram code or Markdown tables. Every label is 1-6 plain words; card and note text is at most 20 words.
 
-## The big idea
-1-2 sentences: the one thing to remember.
+Each board is an object with "id" ("b1", "b2", ... in order), "type", a "caption" (one short line saying what the picture shows) and the fields of its type. Use these boards in this order; leave out a board marked optional when the lesson gives nothing for it:
 
-## From first principles
-A numbered chain of 4-8 short lines that rebuilds the topic from the ground up, the way the lesson's questions led there:
-1. Start with the basic facts everything rests on (things a beginner can accept without the topic's jargon).
-2. Each next line follows from the lines before it, and says which: "From 1 and 2: ..." or "So ...".
-3. End at the main idea or technique of the lesson.
-Every line is one sentence. Use the lesson's reasoning chains where they exist.
+1. "bigIdea": {"title": "the topic in 1-6 words", "text": "the one thing to remember, one sentence"}.
+2. "mindMap": {"root": "topic", "branches": [{"label": "...", "leaves": ["...", "..."]}]} with 3-6 branches and at most 4 leaves each.
+3. "conceptMap": {"nodes": [{"id": "a", "label": "..."}], "links": [{"from": "a", "to": "b", "label": "1-3 words, like causes or part of"}], "path": ["a", "c", "f"]} with 4-12 nodes built from the KEY IDEAS above. "path" is the first-principles chain: the node ids, in order, that rebuild the topic from basic facts to the main idea, the way the lesson's questions led there. Use the lesson's reasoning chains where they exist.
+4. "process": {"lanes": ["App", "Model", "Database"], "steps": [{"label": "...", "why": "what this step is for, or what breaks without it", "lane": "one of lanes", "code": "optional, at most 8 short lines, only if the lesson used code here"}]} for how the main technique works, at most 10 steps in order. "lanes" are the parts that talk to each other; use [] when there is only one.
+5. "cards" titled "Key concepts": {"title": "Key concepts", "cards": [{"title": "...", "text": "what it is and why it matters"}]} with 5-8 cards.
+6. "cards" titled "Terms": every technical term, acronym, library or tool name in the lesson or these notes, sorted alphabetically. "text" explains it from simpler ideas a beginner knows, plus one tiny example or analogy. Set "star": true (the app marks it ★) when the learner got a question about it wrong or seemed unsure. If the lesson only mentioned the term without explaining it, end its text with "*(beyond the lesson)*".
+7. "example": {"steps": [{"label": "...", "result": "real values: numbers, scores, text"}]} tracing ONE concrete example through the process. Reuse the lesson's example or numbers; if you must invent input values, keep them small and say "for example".
+8. "chart" (optional): {"unit": "...", "bars": [{"label": "...", "value": 0.91}]} only where the lesson compares numbers, using only the lesson's numbers.
+9. "cards" titled "Formulas" (optional): one card per formula taught; "mono" holds the formula, "text" says what each symbol means and a tiny worked calculation.
+10. "cards" titled "Rules of thumb" (optional): only rules, defaults and numbers stated in the lesson; "text" says when to use it and why.
+11. "cards" titled "Use cases": 3-6 real-world uses of the main idea; the lesson's own examples first, other common uses ending with "*(beyond the lesson)*". Add a last card "When NOT to use it" if there is a clear limit.
+12. "mistakes" (optional: only if the learner got questions wrong): {"items": [{"thought": "the wrong belief, in first person", "truth": "what is true", "why": "why it holds"}]} with 3-6 items, merging mistakes that share a root cause.
 
-## Mind map
-One \`\`\`mermaid block: "mindmap" with the topic as root, 3-6 branches, at most 4 leaves per branch. Labels are 1-4 plain words: no parentheses, brackets, quotes, colons or other punctuation. Indent with two spaces per level.
-
-## Concept map
-One \`\`\`mermaid block: "flowchart TD" with 6-10 nodes showing how the ideas lead to each other. Node ids are single letters/words; every label is in double quotes and at most 6 words; edge labels are 1-3 words in |"..."|. No parentheses or quotes inside labels. No styling lines.
-
-## Key concepts
-A table | Concept | What it is | Why it matters | with 5-8 rows; each cell at most 20 words.
-
-## Terms
-A glossary of EVERY technical term, acronym, library or tool name that appears in the lesson or in these notes, including ones the lesson used without explaining (for example names mentioned in passing). A table | Term | Plain meaning | Example or analogy |, sorted alphabetically:
-- "Plain meaning" explains the term from simpler ideas a beginner already knows, in at most 25 words, without using other undefined jargon.
-- "Example or analogy" is one short concrete example or everyday comparison.
-- Start a term with "★ " when the learner got a question about it wrong or seemed unsure of it in the lesson.
-- If the lesson only mentioned the term without explaining it, end its meaning with "*(beyond the lesson)*".
-
-## How it works
-1. First a \`\`\`mermaid diagram of the process itself (not a repeat of the concept map), with EVERY step below drawn and numbered:
-   - When several parts talk to each other (for example app, model, database), use "sequenceDiagram" and put "autonumber" on the line right after it. Each numbered step below is exactly ONE arrow, in the same order, so arrow N is step N. Mark phases (for example indexing vs query) with "Note over A,B: Phase name" lines, which are not numbered.
-   - Otherwise use "flowchart LR" whose node labels start with the step number, like A["1. Chunk"].
-   - At most 10 steps. Participant names and labels are short plain words, no quotes, colons, semicolons or parentheses inside message text.
-2. Then numbered steps whose numbers match the diagram exactly. Each step is formatted as:
-   **N. Step name**: what happens, in one line.
-   *Why:* what this step is for, or what breaks if you skip it, in one line.
-   If the lesson used code for this step, follow it with a small code block (at most 8 lines, each under 70 characters) in the lesson's language. Comment the important lines. If the snippet calls a helper that is not defined in it, add a comment saying what that helper does.
-   Do not put one big code block at the end.
-
-## Worked example
-Trace ONE concrete example through the steps above with real values: the input, what each step produces (numbers, scores, text), and the final output. Reuse an example or numbers from the lesson when it has them; if you must invent input values, keep them small and say "for example". A numbered list or a table with columns | Step | Result |.
-
-## Use cases
-A table | Use case | How the idea is used | Why it fits | with 3-6 rows of real-world uses of the lesson's main idea or technique. Use the lesson's own examples first; add common real-world uses the lesson did not mention, ending their "Use case" cell with "*(beyond the lesson)*". Each cell at most 20 words. Add one final row "When NOT to use it" if the lesson or common practice gives a clear limit.
-
-## Formulas (optional)
-For each formula taught in the lesson, a card:
-### Formula name
-$$ formula $$
-- **Where:** one bullet per symbol, saying what it means.
-- **Example:** a small calculation with real numbers, worked step by step, ending with the result and what it means.
-
-## Rules of thumb (optional)
-A table | Rule | When to use it | Why | with only rules, defaults and numbers stated in the lesson.
-
-## Watch out (optional: only if the learner got questions wrong)
-A table | What I thought | What's true | Why | with 3-6 rows based on the questions the learner got wrong, merging mistakes that share a root cause. "What I thought" is written in first person as the wrong belief; "Why" explains briefly why the true statement holds.
-
-CHARTS: where the lesson compares numbers (for example sizes, scores, costs), you may add ONE \`\`\`mermaid "xychart-beta" chart (bar or line) in the section it explains, using only the lesson's numbers. Titles and axis labels in double quotes, short. Skip it when there is nothing numeric to compare.
-
-FIGURES: place a figure on its own line as [[figure:ID|Short caption]] in the section it explains, right after the text it illustrates.
+FIGURES: a "figure" board {"figure": "ID"} shows a picture; put it right after the board it explains.
 - LESSON FIGURES listed above are diagrams the teacher already drew; use each relevant one once (IDs fig1, fig2, ...).
-- Also draw 1-3 NEW illustrations in "illustrations" for important ideas that no lesson figure or Mermaid diagram already shows well (for example a picture of the data, a before/after, an analogy), and place them the same way (IDs ill1, ill2, ...).
+- Also draw 1-3 NEW illustrations in "illustrations" for important ideas no board already shows well (for example a picture of the data, a before/after, an analogy), and place them the same way (IDs ill1, ill2, ...).
 - Illustration rules: one standalone <svg> with xmlns="http://www.w3.org/2000/svg", a viewBox, width at most 760 and height at most 480, a white background rect, dark text at least 14px in a sans-serif font, clear labels, at most 3 colours plus grey. No scripts, no external images or fonts, no foreignObject, no animation. Keep each under 8000 characters. Accuracy beats decoration: every label and number must match the lesson.
 
-Keep the prose short. Do not add any other sections; the app adds self-test questions, the summary check and review dates itself.`;
+Do not add any other boards; the app adds self-test questions, the summary check and review dates itself.`;
 
 function buildPrompt({ session, graphPart, mistakes, figures = [] }) {
   return [
@@ -169,7 +126,7 @@ function buildPrompt({ session, graphPart, mistakes, figures = [] }) {
     NOTES_SPEC,
     `Return JSON with exactly these fields:
 {
-  "markdown": "the notes as described above",
+  "boards": [{"id": "b1", "type": "bigIdea", "caption": "...", "title": "...", "text": "..."}],
   "selfTest": [{"question": "a recall or explain question, not multiple choice", "answer": "short model answer, 1-2 sentences"}],
   "checklist": ["5-8 must-know points from the lesson, each a short statement; the learner's own summary will be checked against these"],
   "illustrations": [{"id": "ill1", "svg": "<svg ...>...</svg>"}]
@@ -192,7 +149,6 @@ function parseModelJson(text) {
 }
 
 const MAX_SVG_CHARS = 120000;
-const FIGURE_LINE = /^\[\[figure:([A-Za-z0-9_-]{1,20})(?:\|([^\]\n]*))?\]\]\s*$/;
 
 /** A standalone SVG document, or null. Figures are shown as <img>, so scripts never run. */
 function cleanSvg(svg) {
@@ -205,26 +161,8 @@ function cleanSvg(svg) {
 
 const svgDataUri = svg => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
-/** Split notes into Markdown runs and figure slots (placeholders on their own line, outside code). */
-function splitFigures(markdown, figures = {}) {
-  const parts = [];
-  let buffer = [], inFence = false;
-  const flush = () => { if (buffer.join('').trim()) parts.push({ type: 'markdown', text: buffer.join('\n') }); buffer = []; };
-  for (const line of markdown.split('\n')) {
-    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
-    const match = !inFence && FIGURE_LINE.exec(line.trim());
-    if (match && figures[match[1]]) { flush(); parts.push({ type: 'figure', id: match[1], caption: (match[2] ?? '').trim() || figures[match[1]].caption || '' }); }
-    else if (!match) buffer.push(line);
-  }
-  flush();
-  return parts;
-}
-
 function validateNotes(raw, { lessonFigures = [] } = {}) {
   if (!raw || typeof raw !== 'object') throw new Error('The model returned empty notes.');
-  const markdown = str(raw.markdown, 'notes', MAX_NOTES_MARKDOWN)
-    .replace(/^#\s+.*\n+/, '') // the app shows its own title
-    .replace(/\n{3,}/g, '\n\n');
   const available = {};
   for (const f of lessonFigures) available[f.id] = { svg: f.svg, source: 'lesson' };
   for (const item of Array.isArray(raw.illustrations) ? raw.illustrations.slice(0, 4) : []) {
@@ -232,15 +170,15 @@ function validateNotes(raw, { lessonFigures = [] } = {}) {
     const svg = cleanSvg(item?.svg);
     if (id && svg && !available[id]) available[id] = { svg, source: 'claude' };
   }
-  // Keep only figures the notes actually place.
+  const boards = validateBoards(raw.boards, { figureIds: new Set(Object.keys(available)) });
+  // Keep only figures the boards actually place.
   const figures = {};
-  for (const part of splitFigures(markdown, available)) if (part.type === 'figure') figures[part.id] = available[part.id];
-  if (!/^##\s/m.test(markdown)) throw new Error('The model returned notes without sections.');
+  for (const b of boards) if (b.type === 'figure') figures[b.figure] = available[b.figure];
   if (!Array.isArray(raw.selfTest) || !raw.selfTest.length) throw new Error('Model output is missing self-test questions.');
   const checklist = (Array.isArray(raw.checklist) ? raw.checklist : []).filter(c => typeof c === 'string' && c.trim()).map(c => c.trim().slice(0, 300)).slice(0, 10);
   if (checklist.length < 3) throw new Error('Model output is missing the summary checklist.');
   return {
-    markdown,
+    boards,
     selfTest: raw.selfTest.slice(0, 8).map(q => ({ question: str(q?.question, 'self-test question'), answer: str(q?.answer, 'self-test answer') })),
     checklist,
     figures,
@@ -253,7 +191,7 @@ function buildSummaryCheckPrompt(record, summary) {
   return `LESSON: ${record.title}
 
 NOTES (for context):
-${record.notes.markdown}
+${boardsText(record.notes.boards)}
 
 CHECKLIST (numbered):
 ${record.notes.checklist.map((c, i) => `${i + 1}. ${c}`).join('\n')}
@@ -299,9 +237,9 @@ const reviewLine = record => record.reviewDates.map(r => `${reviewLabel(r.days)}
 const STATUS_MARK = { covered: '✓', partial: '◐', missed: '✗' };
 const STATUS_LABEL = { covered: 'Covered', partial: 'Partly', missed: 'Missed' };
 
-/** Notes body without title, answers, summary check or review line. */
+/** The self-test questions, without answers. */
 function bodyMarkdown(record) {
-  const out = [record.notes.markdown, '', '## Test yourself', ''];
+  const out = ['## Test yourself', ''];
   record.notes.selfTest.forEach((q, i) => out.push(`${i + 1}. ${q.question}`));
   return out.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
 }
@@ -325,7 +263,9 @@ function summaryCheckMarkdown(check) {
 function toMarkdown(record) {
   return [
     `# ${record.title}`, '', `*Lesson date: ${record.lessonDate} · Review: ${reviewLine(record)}*`, '',
-    splitFigures(bodyMarkdown(record), record.notes.figures).map(p => (p.type === 'figure' ? `![${p.caption.replace(/[\[\]]/g, '')}](${svgDataUri(record.notes.figures[p.id].svg)})` : p.text.trim())).join('\n\n'),
+    // Interim until boards are drawn (Task 5): a text outline of the boards.
+    '```text', boardsText(record.notes.boards), '```', '',
+    bodyMarkdown(record).trim(),
     ...(record.summaryCheck ? ['', '## Your summary', '', summaryCheckMarkdown(record.summaryCheck)] : []),
     '', '## Answers', '', answersMarkdown(record), '',
   ].join('\n');
@@ -335,5 +275,5 @@ module.exports = {
   NOTES_FORMAT, planTopics, oneLine, collectMistakes, collectGraph, renderTranscript, buildPrompt, SYSTEM_PROMPT,
   parseModelJson, validateNotes, SUMMARY_SYSTEM_PROMPT, buildSummaryCheckPrompt, validateSummaryCheck,
   reviewDates, reviewLabel, reviewLine, bodyMarkdown, answersMarkdown, summaryCheckMarkdown, toMarkdown,
-  cleanSvg, svgDataUri, splitFigures,
+  cleanSvg, svgDataUri,
 };

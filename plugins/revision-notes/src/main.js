@@ -1,4 +1,5 @@
-import { toMarkdown, answersMarkdown, bodyMarkdown, reviewLine, summaryCheckMarkdown, splitFigures, svgDataUri } from './notes.cjs';
+import { toMarkdown, answersMarkdown, bodyMarkdown, reviewLine, summaryCheckMarkdown, svgDataUri } from './notes.cjs';
+import { boardsText } from './boards.cjs';
 
 const notesIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>';
 
@@ -128,16 +129,18 @@ export function activate(ctx) {
       root.append(bar);
       root.append(el('p', 'rn-muted', `Lesson date ${record.lessonDate} · Review: ${reviewLine(record)}`));
       const notesEl = el('div', 'rn-notes'); root.append(notesEl);
-      for (const part of splitFigures(bodyMarkdown(record), record.notes.figures)) {
-        if (part.type === 'markdown') { markdown(notesEl, part.text, local); continue; }
+      // Interim until boards are drawn (Task 5): each board as a text outline.
+      for (const board of record.notes.boards) {
+        if (board.type !== 'figure') { markdown(notesEl, `\`\`\`text\n${boardsText([board])}\n\`\`\``, local); continue; }
         const figure = el('figure', 'rn-figure');
         const img = el('img');
-        img.src = svgDataUri(record.notes.figures[part.id].svg);
-        img.alt = part.caption || 'Figure';
+        img.src = svgDataUri(record.notes.figures[board.figure].svg);
+        img.alt = board.caption || 'Figure';
         figure.append(img);
-        if (part.caption) figure.append(el('figcaption', '', part.caption));
+        if (board.caption) figure.append(el('figcaption', '', board.caption));
         notesEl.append(figure);
       }
+      markdown(notesEl, bodyMarkdown(record), local);
       const answers = el('div', 'rn-answers'); root.append(answers);
       // Answers stay rendered (hidden) so the PDF can include them.
       const answersEl = el('div', 'rn-answers-body'); answersEl.hidden = true;

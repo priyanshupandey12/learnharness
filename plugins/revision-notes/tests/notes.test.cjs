@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const notes = require('../src/notes.cjs');
+const { BOARD_TYPES } = require('../src/boards.cjs');
 const { openStore } = require('../src/backend.cjs');
 
 const quiz = (correct, extra = {}) => ({
@@ -43,7 +44,10 @@ const graph = {
 };
 
 const modelOutput = {
-  markdown: '# Learn RAG\n\n## The big idea\nOnly the prompt is new.\n\n## Watch out\n| What I thought | What\'s true | Why |\n|---|---|---|\n| Calls train it | Calls only read weights | Serving never writes |',
+  boards: [
+    { id: 'b1', type: 'bigIdea', caption: 'The big idea', title: 'RAG', text: 'Only the prompt is new.' },
+    { id: 'b2', type: 'mistakes', caption: 'Watch out', items: [{ thought: 'Calls train it', truth: 'Calls only read weights', why: 'Serving never writes' }] },
+  ],
   selfTest: [1, 2, 3, 4, 5].map(i => ({ question: `Q${i}?`, answer: `A${i}` })),
   checklist: ['Model sees weights plus prompt', 'Chunk before embedding', 'Same embedding model'],
 };
@@ -61,11 +65,18 @@ test('keeps only this lesson\'s propositions and chains', () => {
   assert.deepEqual(part.chains, [{ premises: ['Context only'], conclusion: 'Retrieval' }]);
 });
 
-test('prompt carries ideas, mistakes, transcript and the section spec', () => {
+test('prompt carries ideas, mistakes and transcript, and asks for boards', () => {
   const prompt = notes.buildPrompt({ session, graphPart: notes.collectGraph(graph, 'chat_a'), mistakes: notes.collectMistakes(session) });
   for (const piece of ['Context only: A model uses only weights', '1. Q: Where must new facts come from?', 'TEACHER: RAG puts text in the prompt.', 'LEARNER: teach me rag', '- Embeddings',
-    '## How it works', 'sequenceDiagram', '*Why:*', '## Worked example', '$$ formula $$', '**Where:**', '| Rule | When to use it | Why |', '| What I thought | What\'s true | Why |', '"checklist"', '## Mind map', '"mindmap"', 'autonumber', 'arrow N is step N', 'xychart-beta', '[[figure:ID|Short caption]]', '"illustrations"', 'LESSON FIGURES', '## From first principles', '## Terms', '| Term | Plain meaning | Example or analogy |', '## Use cases', '*(beyond the lesson)*']) assert.ok(prompt.includes(piece), piece);
+    '"boards"', '"checklist"', '"illustrations"', '"selfTest"', 'LESSON FIGURES', '*(beyond the lesson)*', '★', 'no coordinates']) assert.ok(prompt.includes(piece), piece);
+  for (const type of BOARD_TYPES) assert.ok(prompt.includes(`"${type}"`), type);
   assert.ok(notes.SYSTEM_PROMPT.includes('Use ONLY facts, numbers'));
+});
+
+test('prompt asks for boards and never mentions mermaid', () => {
+  const prompt = notes.buildPrompt({ session, graphPart: notes.collectGraph(graph, 'chat_a'), mistakes: [] });
+  assert.doesNotMatch(prompt, /mermaid/i);
+  assert.doesNotMatch(notes.SYSTEM_PROMPT, /mermaid/i);
 });
 
 test('parses fenced JSON and validates notes', () => {
@@ -73,8 +84,9 @@ test('parses fenced JSON and validates notes', () => {
   const result = notes.validateNotes(parsed);
   assert.equal(result.selfTest.length, 5);
   assert.equal(result.checklist.length, 3);
-  assert.ok(result.markdown.startsWith('## The big idea'), 'model title is dropped');
-  assert.throws(() => notes.validateNotes({ ...modelOutput, markdown: 'just text' }), /without sections/);
+  assert.deepEqual(result.boards.map(b => b.type), ['bigIdea', 'mistakes']);
+  assert.equal(result.markdown, undefined);
+  assert.throws(() => notes.validateNotes({ ...modelOutput, boards: [{ type: 'poster' }] }), /without boards/);
   assert.throws(() => notes.validateNotes({ ...modelOutput, selfTest: [] }), /self-test/);
   assert.throws(() => notes.validateNotes({ ...modelOutput, checklist: ['one'] }), /checklist/);
   assert.throws(() => notes.parseModelJson('no json here'), /expected format/);
@@ -84,6 +96,7 @@ test('summary check: prompt, validation and markdown', () => {
   const record = { title: 'Learn RAG', notes: notes.validateNotes(modelOutput) };
   const prompt = notes.buildSummaryCheckPrompt(record, 'RAG pastes chunks.');
   assert.ok(prompt.includes('2. Chunk before embedding') && prompt.includes('RAG pastes chunks.'));
+  assert.ok(prompt.includes('Calls only read weights'), 'summary check prompt carries the boards outline');
   const check = notes.validateSummaryCheck({ items: [{ status: 'covered', note: 'Yes' }, { status: 'missed', note: 'Not mentioned' }, { status: 'partial', note: 'Vague' }], feedback: 'Add chunking.' }, record.notes.checklist);
   assert.deepEqual(check.items.map(i => i.point), record.notes.checklist);
   const md = notes.summaryCheckMarkdown({ summary: 'RAG pastes chunks.', ...check });
@@ -92,27 +105,27 @@ test('summary check: prompt, validation and markdown', () => {
   assert.throws(() => notes.validateSummaryCheck({ items: [{ status: 'great' }, {}, {}] }, record.notes.checklist), /wrong format/);
 });
 
-test('figures: lesson and Claude figures placed, bad SVG and unknown ids dropped', () => {
+test('figures: figure boards keep only available figures; bad SVG and unknown ids dropped', () => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>';
   const raw = {
     ...modelOutput,
-    markdown: '## The big idea\nX\n[[figure:fig1|Vectors]]\n\n```ts\n[[figure:ill1]]\n```\n[[figure:ill1|Chunks]]\n[[figure:ill2|Bad]]\n[[figure:nope|Missing]]',
+    boards: [
+      ...modelOutput.boards,
+      { id: 'b3', type: 'figure', caption: 'Vectors', figure: 'fig1' },
+      { id: 'b4', type: 'figure', caption: 'Chunks', figure: 'ill1' },
+      { id: 'b5', type: 'figure', caption: 'Bad', figure: 'ill2' },
+      { id: 'b6', type: 'figure', caption: 'Missing', figure: 'nope' },
+    ],
     illustrations: [{ id: 'ill1', svg }, { id: 'ill2', svg: '<svg><script>alert(1)</script></svg>' }, { id: 'evil', svg }],
   };
   const notesOut = notes.validateNotes(raw, { lessonFigures: [{ id: 'fig1', brief: 'b', svg }, { id: 'fig2', brief: 'unused', svg }] });
-  assert.deepEqual(Object.keys(notesOut.figures).sort(), ['fig1', 'ill1']);
+  assert.deepEqual(notesOut.boards.filter(b => b.type === 'figure').map(b => [b.figure, b.caption]), [['fig1', 'Vectors'], ['ill1', 'Chunks']]);
+  assert.deepEqual(Object.keys(notesOut.figures).sort(), ['fig1', 'ill1'], 'only placed figures are kept');
   assert.equal(notesOut.figures.fig1.source, 'lesson');
   assert.equal(notesOut.figures.ill1.source, 'claude');
-  const parts = notes.splitFigures(notesOut.markdown, notesOut.figures);
-  assert.deepEqual(parts.filter(p => p.type === 'figure').map(p => [p.id, p.caption]), [['fig1', 'Vectors'], ['ill1', 'Chunks']]);
-  assert.ok(parts.some(p => p.type === 'markdown' && p.text.includes('[[figure:ill1]]')), 'placeholders inside code stay as code');
-  assert.ok(!parts.some(p => p.type === 'markdown' && /figure:(ill2|nope)\|/.test(p.text)), 'unknown placeholders are removed');
   assert.equal(notes.cleanSvg('<svg viewBox="0 0 1 1"></svg>').startsWith('<svg xmlns='), true);
   assert.equal(notes.cleanSvg('<svg onload="x()"></svg>'), null);
   assert.equal(notes.cleanSvg('<div></div>'), null);
-  const record = { title: 'T', lessonDate: '2026-12-11', notes: notesOut, reviewDates: notes.reviewDates('2026-12-11'), summaryCheck: null };
-  const md = notes.toMarkdown(record);
-  assert.ok(md.includes('![Vectors](data:image/svg+xml;charset=utf-8,%3Csvg') && !md.includes('[[figure:fig1'));
 });
 
 test('review dates are 1, 7 and 30 days after the lesson', () => {
@@ -122,7 +135,7 @@ test('review dates are 1, 7 and 30 days after the lesson', () => {
 test('markdown: body hides answers, download adds summary check and answers last', () => {
   const record = { title: 'Learn RAG', lessonDate: '2026-12-11', notes: notes.validateNotes(modelOutput), reviewDates: notes.reviewDates('2026-12-11'), summaryCheck: null };
   const body = notes.bodyMarkdown(record);
-  assert.ok(body.startsWith('## The big idea') && body.includes('## Test yourself') && !body.includes('A1'));
+  assert.ok(body.startsWith('## Test yourself') && body.includes('1. Q1?') && !body.includes('A1'));
   assert.ok(!notes.toMarkdown(record).includes('## Your summary'));
   record.summaryCheck = { summary: 'Mine.', items: record.notes.checklist.map(point => ({ point, status: 'covered', note: '' })), feedback: '' };
   const full = notes.toMarkdown(record);
