@@ -75,3 +75,15 @@ test('boardsText lists captions and labels', () => {
     assert.ok(text.includes(piece), `missing ${piece}`);
   }
 });
+
+test('the "beyond the lesson" tag survives clipping as a flag, without asterisks', () => {
+  const long = `${Array.from({ length: 24 }, (_, i) => `w${i}`).join(' ')} *(beyond the lesson)*`;
+  const [board] = validateBoards([{ id: 'b1', type: 'cards', caption: 'Terms', title: 'Terms', cards: [
+    { title: 'ANN', text: long },
+    { title: 'Cosine', text: 'Angle similarity.' },
+  ] }], { figureIds: new Set() });
+  assert.equal(board.cards[0].beyond, true);
+  assert.doesNotMatch(board.cards[0].text, /beyond|\*/);
+  assert.equal(board.cards[1].beyond, undefined);
+  assert.ok(boardsText([board]).includes('(beyond the lesson)'));
+});

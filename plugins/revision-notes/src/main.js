@@ -157,7 +157,7 @@ export function activate(ctx) {
           const elements = await sceneElements(board, edited);
           const ids = { chatId, boardId: board.id, createdAt: record.createdAt };
           openBoardEditor(ctx.ui, {
-            title: board.caption || 'Board', elements, signal: local,
+            title: board.caption || 'Board', elements, signal,
             onSave: async next => { const state = await ctx.call('save-board', { ...ids, elements: next }); if (!signal.aborted) render(state); },
             onReset: async () => { const state = await ctx.call('reset-board', ids); if (!signal.aborted) render(state); },
           });

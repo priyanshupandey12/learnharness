@@ -10,6 +10,13 @@ function el(tag, className, text) {
   return node;
 }
 
+/** Saved boards keep no pictures (their files are never stored), so say so instead of dropping them. */
+export function pictureWarning(elements) {
+  return elements.some(e => e?.type === 'image' && !e.isDeleted)
+    ? "Pictures can't be kept in saved boards. Remove them, then save."
+    : null;
+}
+
 /**
  * @param ui ctx.ui (needs openSurface and mountButton)
  * @param {{ title: string, elements: object[], onSave(elements: object[]): Promise<void>, onReset(): Promise<void>, signal: AbortSignal }} options
@@ -39,7 +46,10 @@ export function openBoardEditor(ui, { title, elements, onSave, onReset, signal }
       };
       action('Save', 'default', async () => {
         if (!api) throw new Error('The editor is still opening.');
-        await onSave(api.getSceneElements().map(e => ({ ...e })));
+        const elements = api.getSceneElements().map(e => ({ ...e }));
+        const warning = pictureWarning(elements);
+        if (warning) { status.textContent = warning; return; }
+        await onSave(elements);
         close();
       });
       action('Reset to generated', 'outline', async () => { await onReset(); close(); });
@@ -53,7 +63,7 @@ export function openBoardEditor(ui, { title, elements, onSave, onReset, signal }
           initialData: { elements, appState: { viewBackgroundColor: BACKGROUND }, scrollToContent: true },
           theme: 'light',
           excalidrawAPI: value => { api = value; },
-          UIOptions: { canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false } },
+          UIOptions: { canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false }, tools: { image: false } },
         }));
       }, error => { if (!surfaceSignal.aborted) canvas.replaceChildren(el('p', 'rn-error', `The editor could not open: ${error?.message || error}`)); });
 

@@ -6,6 +6,7 @@ import ELK from 'elkjs/lib/elk.bundled.js';
 export const MAX_TEXT_WIDTH = 220;
 export const MAX_CODE_WIDTH = 420;
 export const HERO_WIDTH = 360; // the big-idea card
+export const CARD_CODE_WIDTH = 300; // a formula or code line on a card
 export const HERO_FONT_SIZE = 24;
 export const HAND_FONT = 5; // Excalifont
 export const CODE_FONT = 3; // Cascadia
@@ -52,24 +53,34 @@ export function wrap(text, fontSize, maxWidth = MAX_TEXT_WIDTH) {
   return out.join('\n');
 }
 
+// Sizes Excalidraw measured on a first pass (id → {width, height}), set only while a
+// layout creates its boxes (synchronously, before any await) — see layoutBoard.
+let MEASURED = null;
+/** Grow an element to its measured size: real fonts can need more room than the estimate. */
+function measured(el) {
+  const m = MEASURED?.[el.id];
+  if (m) { el.width = Math.max(el.width, Math.ceil(m.width)); el.height = Math.max(el.height, Math.ceil(m.height)); }
+  return el;
+}
+
 const textSize = (text, fontSize, maxWidth) => { const wrapped = wrap(text, fontSize, maxWidth); return { wrapped, ...measure(wrapped, fontSize) }; };
 
 /** A box sized to its label. Position is set later with place(). */
 function box(id, text, { fontSize = 18, minWidth = 110, shape = 'rectangle', stroke = COLOR.ink, fill = COLOR.card, align = 'center', maxWidth } = {}) {
   const t = textSize(text, fontSize, maxWidth);
   const grow = shape === 'ellipse' ? 1.45 : 1;
-  return {
+  return measured({
     type: shape, id, x: 0, y: 0,
     width: Math.ceil(Math.max(minWidth, t.width * grow + 2 * PAD)), height: Math.ceil(t.height * grow + 2 * PAD),
     strokeColor: stroke, backgroundColor: fill, fillStyle: 'solid', roughness: 1, strokeWidth: 2, roundness: shape === 'rectangle' ? { type: 3 } : null,
     label: { text: t.wrapped, fontSize, fontFamily: HAND_FONT, textAlign: align, verticalAlign: 'middle', strokeColor: COLOR.ink },
-  };
+  });
 }
 
 function textEl(id, text, { fontSize = 15, color = COLOR.grey, font = HAND_FONT, maxWidth = font === CODE_FONT ? MAX_CODE_WIDTH : MAX_TEXT_WIDTH } = {}) {
   const t = font === CODE_FONT ? { wrapped: text, ...measure(text, fontSize) } : textSize(text, fontSize, maxWidth);
   if (font === CODE_FONT && t.width > maxWidth) Object.assign(t, textSize(text, fontSize, maxWidth));
-  return { type: 'text', id, x: 0, y: 0, width: Math.ceil(t.width), height: Math.ceil(t.height), text: t.wrapped, fontSize, fontFamily: font, strokeColor: color, textAlign: 'left', verticalAlign: 'top' };
+  return measured({ type: 'text', id, x: 0, y: 0, width: Math.ceil(t.width), height: Math.ceil(t.height), text: t.wrapped, fontSize, fontFamily: font, strokeColor: color, textAlign: 'left', verticalAlign: 'top' });
 }
 
 const place = (el, x, y) => Object.assign(el, { x: Math.round(x), y: Math.round(y) });
@@ -220,11 +231,26 @@ const LAYOUTS = {
 
   cards(b) {
     const title = b.title ? textEl(`${b.id}-title`, b.title, { fontSize: 22, color: COLOR.ink }) : null;
-    const cards = b.cards.map((c, i) => box(`${b.id}-c${i}`,
-      [`${c.star ? '★ ' : ''}${c.title}`, c.text, c.mono].filter(Boolean).join('\n\n'),
-      { fontSize: 16, align: 'left', stroke: c.star ? COLOR.red : COLOR.ink }));
+    // A formula or code goes below the card's text as monospace text inside the card.
+    const codes = [];
+    const cards = b.cards.map((c, i) => {
+      const card = box(`${b.id}-c${i}`,
+        [`${c.star ? '★ ' : ''}${c.title}`, c.text, c.beyond ? '(beyond the lesson)' : ''].filter(Boolean).join('\n\n'),
+        { fontSize: 16, align: 'left', stroke: c.star ? COLOR.red : COLOR.ink });
+      if (c.mono) {
+        const code = textEl(`${card.id}-code`, c.mono, { fontSize: 14, font: CODE_FONT, color: COLOR.ink, maxWidth: CARD_CODE_WIDTH });
+        code.customData = { inside: card.id };
+        card.label.verticalAlign = 'top';
+        const textHeight = measure(card.label.text, card.label.fontSize).height;
+        card.width = Math.max(card.width, code.width + 2 * PAD);
+        card.height = Math.max(card.height, Math.ceil(textHeight + 2 * PAD + code.height + 10));
+        codes.push({ card, code, top: PAD + textHeight + 10 });
+      }
+      return card;
+    });
     grid(cards, 3, 24, title ? title.height + 16 : 0);
-    return [...(title ? [place(title, 0, 0)] : []), ...cards];
+    for (const { card, code, top } of codes) place(code, card.x + PAD, card.y + top);
+    return [...(title ? [place(title, 0, 0)] : []), ...cards, ...codes.map(c => c.code)];
   },
 
   example(b) {
@@ -240,11 +266,15 @@ const LAYOUTS = {
     const out = [];
     const unit = b.unit ? textEl(`${b.id}-unit`, b.unit, { fontSize: 15 }) : null;
     if (unit) out.push(place(unit, 0, 0));
-    const top = unit ? unit.height + 30 : 30, barMax = 180;
+    const labels = b.bars.map((bar, i) => ({
+      name: textEl(`${b.id}-name${i}`, bar.label, { fontSize: 14, color: COLOR.ink, maxWidth: 120 }),
+      value: textEl(`${b.id}-val${i}`, String(bar.value), { fontSize: 14 }),
+    }));
+    // Room above the tallest bar for its value, below the unit line.
+    const top = (unit ? unit.height + 10 : 0) + Math.max(...labels.map(l => l.value.height)) + 6, barMax = 180;
     let x = 0;
     b.bars.forEach((bar, i) => {
-      const name = textEl(`${b.id}-name${i}`, bar.label, { fontSize: 14, color: COLOR.ink, maxWidth: 120 });
-      const value = textEl(`${b.id}-val${i}`, String(bar.value), { fontSize: 14 });
+      const { name, value } = labels[i];
       const slot = Math.max(56, name.width, value.width);
       const h = Math.max(4, Math.round((Math.abs(bar.value) / max) * barMax));
       const rect = { type: 'rectangle', id: `${b.id}-bar${i}`, x: 0, y: 0, width: 56, height: h, strokeColor: COLOR.accent, backgroundColor: COLOR.accentFill, fillStyle: 'hachure', roughness: 1, strokeWidth: 2 };
@@ -266,8 +296,16 @@ const LAYOUTS = {
   },
 };
 
-/** Lay out one board. Figure boards are pictures, not layouts. */
-export async function layoutBoard(board) {
+/**
+ * Lay out one board. Figure boards are pictures, not layouts.
+ * sizes: what Excalidraw measured for each box on a first pass; boxes grow to fit them.
+ */
+export async function layoutBoard(board, { sizes } = {}) {
   if (board.type === 'figure' || !LAYOUTS[board.type]) throw new Error(`Board type ${board.type} is not laid out (figure boards show their picture).`);
-  return finish(await LAYOUTS[board.type](board));
+  // Every layout creates all its boxes before its first await, so MEASURED is only
+  // seen by this board's boxes even when several boards are laid out at once.
+  MEASURED = sizes ?? null;
+  let pending;
+  try { pending = LAYOUTS[board.type](board); } finally { MEASURED = null; }
+  return finish(await pending);
 }

@@ -26,6 +26,12 @@ function clip(text, { words, chars }) {
   return cut ? `${out.replace(/[\s.,;:]+$/, '')}…` : out;
 }
 
+// Claude marks general-knowledge content "*(beyond the lesson)*". Kept as a flag so the
+// text cap can never cut it off; the board draws its own marker.
+const BEYOND = /\s*\*?\(\s*beyond the lesson\s*\)\*?\s*/gi;
+const beyondOf = (...values) => values.some(v => typeof v === 'string' && /\(\s*beyond the lesson\s*\)/i.test(v));
+const unbeyond = v => (typeof v === 'string' ? v.replace(BEYOND, ' ').trim() : v);
+
 const label = v => clip(v, LABEL);
 const text = v => clip(v, TEXT);
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
@@ -68,8 +74,9 @@ const SHAPES = {
   },
   cards(raw) {
     const cards = list(raw.cards, 12).map(c => {
-      const card = { title: label(c?.title), text: text(c?.text) };
+      const card = { title: label(unbeyond(c?.title)), text: text(unbeyond(c?.text)) };
       if (c?.star === true) card.star = true;
+      if (beyondOf(c?.title, c?.text)) card.beyond = true;
       const mono = code(c?.mono);
       if (mono) card.mono = mono;
       return card;
@@ -128,7 +135,7 @@ function boardsText(boards) {
       for (const l of b.links) add(`${name(l.from)} → ${name(l.to)}`, l.label);
     }
     if (b.type === 'process') b.steps.forEach((s, i) => add(`${i + 1}. ${s.label}`, s.why));
-    if (b.type === 'cards') { add(b.title); for (const c of b.cards) add(`- ${c.star ? '★ ' : ''}${c.title}`, c.text, c.mono); }
+    if (b.type === 'cards') { add(b.title); for (const c of b.cards) add(`- ${c.star ? '★ ' : ''}${c.title}`, c.text, c.mono, c.beyond ? '(beyond the lesson)' : ''); }
     if (b.type === 'example') b.steps.forEach((s, i) => add(`${i + 1}. ${s.label}`, s.result));
     if (b.type === 'chart') for (const bar of b.bars) add(`- ${bar.label}`, `${bar.value}${b.unit ? ` ${b.unit}` : ''}`);
     if (b.type === 'mistakes') for (const m of b.items) add(`- I thought: ${m.thought}`, `Actually: ${m.truth}`, m.why);

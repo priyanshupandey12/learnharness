@@ -8,8 +8,12 @@ const BACKGROUND = '#ffffff';
 export async function sceneElements(board, edited) {
   if (Array.isArray(edited) && edited.length) return edited;
   const [{ convertToExcalidrawElements }, { layoutBoard }] = await Promise.all([loadExcalidraw(), import('./layout.js')]);
-  const { skeletons } = await layoutBoard(board);
-  return convertToExcalidrawElements(skeletons, { regenerateIds: false });
+  // Two passes: Excalidraw re-measures text with the real fonts and may grow boxes,
+  // so lay out again with those sizes to keep boxes from overlapping.
+  const convert = skeletons => convertToExcalidrawElements(skeletons, { regenerateIds: false });
+  const first = convert((await layoutBoard(board)).skeletons);
+  const sizes = Object.fromEntries(first.filter(e => e.type !== 'arrow' && !e.containerId).map(e => [e.id, { width: e.width, height: e.height }]));
+  return convert((await layoutBoard(board, { sizes })).skeletons);
 }
 
 /** The board drawn as a standalone SVG document (fonts embedded), on a white background. */

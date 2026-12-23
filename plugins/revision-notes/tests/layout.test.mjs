@@ -61,7 +61,9 @@ test('every board lays out inside its width and height', async () => {
 test('no two boxes overlap', async () => {
   for (const board of fixtures) {
     const list = boxes((await layoutBoard(board)).skeletons);
+    const nested = (a, b) => a.customData?.inside === b.id || b.customData?.inside === a.id;
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      if (nested(list[i], list[j])) continue;
       assert.ok(!overlaps(list[i], list[j]), `${board.type}: ${list[i].id} overlaps ${list[j].id}`);
     }
   }
@@ -121,6 +123,53 @@ test('lines start and end on box borders, never at box centres', async () => {
       const end = { x: a.x + pts.at(-1)[0], y: a.y + pts.at(-1)[1] };
       assert.ok(onBorder(start, byId.get(a.start.id)), `${board.type}: ${a.id} starts on ${a.start.id}'s border`);
       assert.ok(onBorder(end, byId.get(a.end.id)), `${board.type}: ${a.id} ends on ${a.end.id}'s border`);
+    }
+  }
+});
+
+test('a card from beyond the lesson says so on the board', async () => {
+  const [board] = validateBoards([{ id: 'b1', type: 'cards', caption: 'Uses', title: 'Use cases', cards: [{ title: 'Search', text: 'Find similar products. *(beyond the lesson)*' }] }], { figureIds: new Set() });
+  const { skeletons } = await layoutBoard(board);
+  const card = skeletons.find(s => s.id === 'b1-c0');
+  assert.match(card.label.text, /\(beyond the lesson\)$/);
+  assert.doesNotMatch(card.label.text, /\*/);
+});
+
+test('formulas and code on cards are monospace text inside the card, below its label', async () => {
+  const [board] = validateBoards([{ id: 'b1', type: 'cards', caption: 'Formulas', title: 'Formulas', cards: [
+    { title: 'Cosine similarity', text: 'Angle between two vectors.', mono: 'cos(a, b) = a·b / (|a| |b|)' },
+    { title: 'Plain', text: 'No formula here.' },
+  ] }], { figureIds: new Set() });
+  const { skeletons } = await layoutBoard(board);
+  const card = skeletons.find(s => s.id === 'b1-c0');
+  const code = skeletons.find(s => s.type === 'text' && s.customData?.inside === 'b1-c0');
+  assert.ok(code, 'a code text element belongs to the card');
+  assert.equal(code.fontFamily, CODE_FONT);
+  assert.equal(code.text, 'cos(a, b) = a·b / (|a| |b|)');
+  assert.doesNotMatch(card.label.text, /cos\(a/);
+  assert.equal(card.label.verticalAlign, 'top');
+  assert.ok(code.x >= card.x && code.y >= card.y && code.x + code.width <= card.x + card.width && code.y + code.height <= card.y + card.height, 'inside the card');
+  const labelHeight = measure(card.label.text, card.label.fontSize).height;
+  assert.ok(code.y >= card.y + labelHeight, 'below the label text');
+});
+
+// Excalidraw re-measures text with real fonts and can grow a box; the second layout pass
+// takes those measured sizes. Simulate boxes coming back 40% wider and taller.
+test('measured sizes override the estimates and boards still never overlap', async () => {
+  for (const board of fixtures) {
+    const first = await layoutBoard(board);
+    const sizes = Object.fromEntries(boxes(first.skeletons).map(s => [s.id, { width: Math.ceil(s.width * 1.4), height: Math.ceil(s.height * 1.4) }]));
+    const { skeletons, width, height } = await layoutBoard(board, { sizes });
+    const list = boxes(skeletons);
+    for (const s of list) {
+      // Only boxes and texts with words are re-measured; chart bars are drawn to scale.
+      if (s.label || s.type === 'text') assert.ok(s.width >= sizes[s.id].width && s.height >= sizes[s.id].height, `${board.type}: ${s.id} takes its measured size`);
+      assert.ok(s.x >= 0 && s.y >= 0 && s.x + s.width <= width && s.y + s.height <= height, `${board.type}: ${s.id} inside the board`);
+    }
+    const nested = (a, b) => a.customData?.inside === b.id || b.customData?.inside === a.id;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      if (nested(list[i], list[j])) continue;
+      assert.ok(!overlaps(list[i], list[j]), `${board.type}: ${list[i].id} overlaps ${list[j].id} after measuring`);
     }
   }
 });
