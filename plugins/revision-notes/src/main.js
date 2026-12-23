@@ -1,5 +1,5 @@
 import { toMarkdown, answersMarkdown, bodyMarkdown, reviewLine, summaryCheckMarkdown, svgDataUri } from './notes.cjs';
-import { renderBoardSvg, displayWidth, sceneElements } from './render.js';
+import { renderBoardSvg, displayWidth, sceneElements, drawInOrder } from './render.js';
 import { openBoardEditor } from './editor.js';
 
 const notesIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>';
@@ -26,7 +26,9 @@ const PRINT_CSS = `
   .rn-print table{width:100%;border-collapse:collapse;break-inside:avoid}.rn-print th,.rn-print td{border:1px solid #bbb;padding:4pt 6pt;vertical-align:top;text-align:left}
   .rn-print th{background:#f3f3f3}.rn-print pre{white-space:pre-wrap;break-inside:avoid;border:1px solid #ddd;border-radius:4pt;padding:6pt}
   .rn-print svg{max-width:100%;max-height:150mm;height:auto}.rn-print .rn-figure{margin:8pt 0;text-align:center;break-inside:avoid}.rn-print .rn-figure img{max-width:100%!important;width:auto!important;max-height:120mm}.rn-print figcaption{font-size:9pt;color:#555}.rn-print figure{break-inside:avoid}
-  .rn-print button,.rn-print [role="button"]{display:none!important}
+  .rn-print .rn-board-badge,.rn-print .rn-board-hint{display:none!important}
+  .rn-print button:not(.rn-board-picture),.rn-print [role="button"]{display:none!important}
+  .rn-print .rn-board-picture{display:block;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit}
   .rn-print .answers{break-before:page}
   @page{margin:14mm}`;
 
@@ -131,13 +133,16 @@ export function activate(ctx) {
       root.append(el('p', 'rn-muted', `Lesson date ${record.lessonDate} · Review: ${reviewLine(record)}`));
       const notesEl = el('div', 'rn-notes'); root.append(notesEl);
       const boardSvgs = {};
+      const toDraw = [];
       for (const board of record.notes.boards) {
         const figure = el('figure', board.type === 'figure' ? 'rn-figure' : 'rn-figure rn-board');
         figure.dataset.board = board.id;
         notesEl.append(figure);
-        const picture = el('div', 'rn-board-picture');
+        // A drawn board is one big button: click (or Enter) opens it full screen.
+        const picture = el(board.type === 'figure' ? 'div' : 'button', 'rn-board-picture');
         figure.append(picture);
-        if (board.caption) figure.append(el('figcaption', '', board.caption));
+        const row = el('div', 'rn-board-row'); figure.append(row);
+        if (board.caption) row.append(el('figcaption', '', board.caption));
         const show = svg => {
           const img = el('img');
           img.src = svgDataUri(svg);
@@ -151,23 +156,34 @@ export function activate(ctx) {
         };
         if (board.type === 'figure') { show(record.notes.figures[board.figure].svg); continue; }
         const edited = record.edits?.[board.id]?.elements;
-        const tools = el('div', 'rn-board-tools'); figure.append(tools);
-        if (edited) tools.append(el('span', 'rn-muted', 'Edited by you'));
-        button(tools, 'Edit', async () => {
-          const elements = await sceneElements(board, edited);
-          const ids = { chatId, boardId: board.id, createdAt: record.createdAt };
-          openBoardEditor(ctx.ui, {
-            title: board.caption || 'Board', elements, signal,
-            onSave: async next => { const state = await ctx.call('save-board', { ...ids, elements: next }); if (!signal.aborted) render(state); },
-            onReset: async () => { const state = await ctx.call('reset-board', ids); if (!signal.aborted) render(state); },
-          });
-        }, local, { variant: 'ghost' });
-        picture.append(el('p', 'rn-muted', 'Drawing…'));
-        renderBoardSvg(board, record.edits?.[board.id]?.elements).then(
-          svg => { if (!local.aborted) { boardSvgs[board.id] = svg; show(svg); } },
-          error => { if (!local.aborted) picture.replaceChildren(el('p', 'rn-error', `This board could not be drawn: ${message(error)}`)); },
-        );
+        if (edited) row.append(el('span', 'rn-board-badge', 'Edited'));
+        row.append(el('span', 'rn-board-hint', 'Click to open'));
+        picture.type = 'button';
+        picture.title = 'Open full screen';
+        picture.setAttribute('aria-label', `Open board full screen: ${board.caption || board.type}`);
+        picture.addEventListener('click', async () => {
+          try {
+            const elements = await sceneElements(board, edited);
+            const ids = { chatId, boardId: board.id, createdAt: record.createdAt };
+            openBoardEditor(ctx.ui, {
+              title: board.caption || 'Board', elements, signal,
+              onSave: async next => { const state = await ctx.call('save-board', { ...ids, elements: next }); if (!signal.aborted) render(state); },
+              onReset: async () => { const state = await ctx.call('reset-board', ids); if (!signal.aborted) render(state); },
+            });
+          } catch (error) { if (!local.aborted) row.append(el('span', 'rn-error', `Could not open: ${message(error)}`)); }
+        }, { signal: local });
+        picture.append(el('span', 'rn-muted', 'Drawing…'));
+        toDraw.push({ board, edited, picture, show });
       }
+      // One board at a time, top to bottom, so the first appear quickly.
+      void drawInOrder(toDraw, async ({ board, edited, picture, show }) => {
+        try {
+          const svg = await renderBoardSvg(board, edited);
+          if (!local.aborted) { boardSvgs[board.id] = svg; show(svg); }
+        } catch (error) {
+          if (!local.aborted) picture.replaceChildren(el('span', 'rn-error', `This board could not be drawn: ${message(error)}`));
+        }
+      }, local);
       markdown(notesEl, bodyMarkdown(record), local);
       const answers = el('div', 'rn-answers'); root.append(answers);
       // Answers stay rendered (hidden) so the PDF can include them.

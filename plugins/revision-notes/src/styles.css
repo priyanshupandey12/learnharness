@@ -26,13 +26,21 @@
 .rn-figure img { max-width: 100%; height: auto; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; box-sizing: border-box; }
 .rn-figure figcaption { margin-top: 6px; font-size: 0.85rem; color: var(--muted-foreground); }
 /* Boards: hand-drawn pictures on white, readable in every theme and in print. */
-.rn-board{margin:16px 0}
-.rn-board .rn-board-picture{background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;overflow-x:auto;text-align:center;min-height:48px}
-.rn-board .rn-board-picture img{max-width:100%;height:auto}
-.rn-board .rn-board-picture .rn-muted{margin:12px 0;color:#555}
-.rn-board .rn-board-picture img{border:0;padding:0;border-radius:0;background:none}
-.rn-board-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:4px}
-.rn-board-tools .rn-muted{margin:0}
+.rn-board{margin:20px 0}
+/* Boards may grow past the 760px text column (up to 1100px or the window minus the
+   sidebar), centred on the column, so wide boards rarely need to shrink or scroll. */
+.rn-notes .rn-board{width:max(100%,min(1100px,calc(100vw - 340px)));position:relative;left:50%;transform:translateX(-50%)}
+.rn-board .rn-board-picture{display:block;width:100%;box-sizing:border-box;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;overflow-x:auto;text-align:center;min-height:48px;font:inherit;color:inherit}
+button.rn-board-picture{cursor:zoom-in;transition:border-color .15s,box-shadow .15s}
+button.rn-board-picture:hover{border-color:color-mix(in oklab,var(--foreground) 45%,transparent);box-shadow:0 2px 12px color-mix(in oklab,var(--foreground) 12%,transparent)}
+button.rn-board-picture:focus-visible{outline:2px solid var(--ring,currentColor);outline-offset:2px}
+.rn-board .rn-board-picture img{max-width:100%;height:auto;border:0;padding:0;border-radius:0;background:none}
+.rn-board .rn-board-picture .rn-muted{display:block;margin:12px 0;color:#555}
+.rn-board-row{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:22px}
+.rn-board-row figcaption{margin:0 auto 0 0;text-align:left}
+.rn-board-badge{font-size:.75rem;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted-foreground)}
+.rn-board-hint{font-size:.75rem;color:var(--muted-foreground);opacity:0;transition:opacity .15s}
+.rn-board:hover .rn-board-hint,.rn-board:focus-within .rn-board-hint{opacity:1}
 /* The board editor fills the overlay; Excalidraw needs a sized box. */
 .rn-editor{display:flex;flex-direction:column;height:100%;min-height:0;box-sizing:border-box;padding:12px}
 .rn-editor-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding-right:48px}

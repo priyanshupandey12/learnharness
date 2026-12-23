@@ -37,4 +37,16 @@ export function displayWidth(natural, available) {
   return Math.min(natural, Math.max(available, Math.round(natural * MIN_SCALE)));
 }
 
+/**
+ * Draw boards one after another, top to bottom, so the first ones appear quickly instead
+ * of every board waiting on the others. A failing board doesn't stop the rest (its draw
+ * shows its own error); leaving the page (signal) stops the remaining ones.
+ */
+export async function drawInOrder(items, draw, signal) {
+  for (const item of items) {
+    if (signal?.aborted) return;
+    try { await draw(item); } catch { /* the board shows its own error */ }
+  }
+}
+
 export { BACKGROUND };
