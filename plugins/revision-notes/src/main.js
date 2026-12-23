@@ -27,6 +27,7 @@ const PRINT_CSS = `
   .rn-print th{background:#f3f3f3}.rn-print pre{white-space:pre-wrap;break-inside:avoid;border:1px solid #ddd;border-radius:4pt;padding:6pt}
   .rn-print svg{max-width:100%;max-height:150mm;height:auto}.rn-print .rn-figure{margin:8pt 0;text-align:center;break-inside:avoid}.rn-print .rn-figure img{max-width:100%!important;width:auto!important;max-height:120mm}.rn-print figcaption{font-size:9pt;color:#555}.rn-print figure{break-inside:avoid}
   .rn-print .rn-board-badge,.rn-print .rn-board-hint{display:none!important}
+  .rn-print .rn-board{width:auto!important;left:auto!important;transform:none!important}
   .rn-print button:not(.rn-board-picture),.rn-print [role="button"]{display:none!important}
   .rn-print .rn-board-picture{display:block;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit}
   .rn-print .answers{break-before:page}
