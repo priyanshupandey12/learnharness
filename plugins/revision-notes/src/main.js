@@ -256,3 +256,8 @@ export function activate(ctx) {
   });
   ctx.placeAction({ id: 'lesson-notes-top-bar', actionId: 'lesson-notes', location: 'top-bar', sessions: ['teaching'] });
 }
+
+// Boards load Excalidraw on demand (see excalidraw.js). Imported here, not lazily, so its
+// asset path resolves against main.js; Task 5's board renderer uses it.
+import { loadExcalidraw } from './excalidraw.js';
+export { loadExcalidraw };

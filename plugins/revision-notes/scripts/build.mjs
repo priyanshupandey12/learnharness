@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { mkdir, copyFile, lstat, rm } from 'node:fs/promises';
+import { mkdir, copyFile, cp, lstat, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -12,9 +12,21 @@ try {
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await Promise.all([
-  build({ entryPoints: [path.join(root, 'src/main.js')], outfile: path.join(out, 'main.js'), bundle: true, format: 'esm', platform: 'browser', target: 'es2022' }),
+  // The app serves only main, styles and files under assets/ (plugin-host allowlist).
+  // Split so Excalidraw + React (excalidraw-entry.js) load only when a board is drawn.
+  build({
+    entryPoints: [path.join(root, 'src/main.js')], outdir: out, entryNames: '[name]', chunkNames: 'assets/chunks/[name]-[hash]',
+    bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
+    define: { 'process.env.NODE_ENV': '"production"', 'process.env.IS_PREACT': '"false"' },
+  }),
   build({ entryPoints: [path.join(root, 'src/backend.cjs')], outfile: path.join(out, 'backend.cjs'), bundle: true, format: 'cjs', platform: 'node', target: 'node22' }),
   ...['manifest.json', 'LICENSE', 'README.md'].map(file => copyFile(path.join(root, file), path.join(out, file))),
-  copyFile(path.join(root, 'src/styles.css'), path.join(out, 'styles.css')),
+  // The plugin's styles plus Excalidraw's own; the fonts it loads from EXCALIDRAW_ASSET_PATH.
+  (async () => {
+    const excalidraw = path.join(root, 'node_modules/@excalidraw/excalidraw/dist/prod');
+    const [own, theirs] = await Promise.all([readFile(path.join(root, 'src/styles.css'), 'utf8'), readFile(path.join(excalidraw, 'index.css'), 'utf8')]);
+    await writeFile(path.join(out, 'styles.css'), `${own}\n${theirs}`);
+    await cp(path.join(excalidraw, 'fonts'), path.join(out, 'assets/fonts'), { recursive: true });
+  })(),
 ]);
 console.log(`Built ${out}`);
